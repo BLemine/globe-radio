@@ -1,0 +1,74 @@
+# Longwave
+
+Spin the globe, click a dot, hear what's on air there.
+
+![Longwave with the globe, station list and tuning dial](docs/screenshot.png)
+
+<sub>Screenshot uses generated test stations.</sub>
+
+Longwave is a world radio explorer in one HTML page. It has no backend, account or API key. Stations come live from the community-run [Radio Browser](https://www.radio-browser.info) directory.
+
+## Features
+
+- Globe with a dot for every station that has coordinates, and live day and night shading
+- Search across the whole directory by name, country and genre
+- Tuning dial for moving through nearby stations
+- Random station button that skips dead streams
+- Saved and recent stations, sleep timer, media keys and a phone layout
+
+| Key | Action |
+| --- | --- |
+| `Space` | Play or stop |
+| `←` `→` | Previous or next station |
+| `R` | Random station |
+| `F` | Save station |
+| `/` | Search |
+
+## Run it
+
+Requires Node.js.
+
+```bash
+npm ci
+npm run build
+```
+
+Open `dist/index.html` in a browser. It works straight from disk.
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| `src/app.html` | The whole app: markup, styles and script |
+| `build.js` | Packs the app, map libraries and land data into `dist/index.html` |
+| `test/smoke.py` | Browser test against simulated stations |
+
+To run the test:
+
+```bash
+pip install playwright
+playwright install chromium
+npm test
+```
+
+## Deploy
+
+Any static host can serve `dist/`. For GitHub Pages, set **Settings > Pages > Source** to **GitHub Actions**, then run the **Deploy to GitHub Pages** workflow.
+
+## Known limits
+
+- On an HTTPS site, stations that only stream over plain HTTP won't play. They can play when the page is opened from disk.
+- Some listed streams are dead or blocked in certain countries.
+- The first visit downloads the station map, which is then cached for 24 hours.
+
+## Credits
+
+- [Radio Browser](https://www.radio-browser.info): station directory
+- [D3](https://d3js.org), [TopoJSON](https://github.com/topojson/topojson-client) and [World Atlas](https://github.com/topojson/world-atlas): map drawing and land shapes from Natural Earth
+- [hls.js](https://github.com/video-dev/hls.js): HLS playback, loaded from jsDelivr when a station needs it
+
+Broadcasts belong to their stations. Longwave links to their public streams and doesn't host or record them.
+
+## License
+
+[MIT](LICENSE). Bundled libraries keep their own licenses, listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Longwave world radio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2312686d'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ff5b3d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Text:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#062a2f;--bg:#09373d;--raise:#0f4a50;--line:#1d6066;--ink:#eef6ee;--soft:#a9cbc8;--hot:#ff5b3d;--disp:"Red Hat Display",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Red Hat Text",system-ui,sans-serif;display:grid;grid-template:minmax(0,1fr) auto/384px minmax(0,1fr);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+aside{background:var(--deep);display:flex;flex-direction:column;grid-row:1}
+.top{padding:18px 18px 10px;display:grid;gap:10px}
+h1{font:900 26px/1 var(--disp);margin:0;letter-spacing:-.02em}
+.top p{margin:0;color:var(--soft);font-size:14px}
+.field{position:relative}
+.field svg{position:absolute;left:13px;top:11px;color:var(--soft);pointer-events:none}
+#q{width:100%;height:44px;border-radius:22px;border:0;background:var(--raise);padding:0 16px 0 44px}
+#q::placeholder{color:var(--soft)}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:8px}
+select{height:44px;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--deep);padding:0 10px;text-overflow:ellipsis}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 18px 10px;scrollbar-width:none;flex:none}
+.chips button{flex:none;height:36px;padding:0 14px;border-radius:18px;background:var(--raise);font-size:14px}
+.chips [aria-pressed=true]{background:var(--ink);color:var(--deep);font-weight:700}
+nav{display:flex;padding:0 18px;gap:20px;border-bottom:1px solid var(--line);flex:none}
+nav button{height:42px;color:var(--soft);font-weight:500;border-bottom:3px solid transparent}
+nav [aria-pressed=true]{color:var(--ink);border-color:var(--hot);font-weight:700}
+#list{list-style:none;margin:0;padding:6px 8px 16px;overflow-y:auto;flex:1;scrollbar-color:var(--line) transparent}
+#list li{display:flex;align-items:center;border-radius:10px}
+#list li:hover{background:var(--bg)}
+#list li.on{background:var(--raise)}
+.row{flex:1;text-align:left;padding:9px 6px 9px 10px;min-height:56px}
+.row b,.row span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row b{font-weight:700}.row span{color:var(--soft);font-size:14px}
+.on .row b{color:#ff9a84}
+.ic{width:44px;height:44px;display:grid;place-items:center;flex:none;border-radius:50%;color:var(--soft)}
+.ic:hover{color:var(--ink)}
+.ic[aria-pressed=true]{color:var(--hot)}.ic[aria-pressed=true] svg{fill:currentColor}
+.note{padding:20px 12px;color:var(--soft)}
+.note button,#list .more{color:var(--ink);background:var(--raise);border-radius:22px;height:44px;padding:0 18px;margin-top:12px;font-weight:700}
+
+main{position:relative;overflow:hidden;background:radial-gradient(circle at 42% 38%,#0f5359,var(--bg) 68%)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+canvas.pick{cursor:pointer}canvas.drag{cursor:grabbing}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--deep);padding:6px 11px;border-radius:8px;font-size:14px;max-width:250px;transform:translate(-50%,calc(-100% - 14px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{position:absolute;right:16px;top:16px;display:grid;gap:8px;justify-items:end}
+.tools .ic{background:var(--deep);color:var(--ink)}
+#lucky{background:var(--hot);color:#2b0a03;font-weight:700;height:44px;border-radius:22px;padding:0 18px;display:flex;gap:8px;align-items:center}
+#lucky:hover{background:#ff7359}
+#load{position:absolute;left:20px;top:20px;font-size:14px;color:var(--soft);width:190px}
+#load i{display:block;height:3px;background:var(--line);margin-top:6px;border-radius:2px;overflow:hidden}
+#load i::after{content:"";display:block;height:100%;width:var(--p,0%);background:var(--ink)}
+
+footer{grid-column:1/-1;background:var(--ink);color:var(--deep);position:relative}
+.dial{position:relative;height:62px;background:#dcebdd;overflow:hidden}
+#dial{height:100%;display:flex;overflow-x:auto;scrollbar-width:none;padding:0 calc(50% - 75px);scroll-snap-type:x mandatory}
+#dial button{flex:0 0 150px;height:62px;scroll-snap-align:center;padding:26px 8px 0;font-size:13px;color:#3d6264;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+background:linear-gradient(#0b3b40,#0b3b40) 50% 0/2px 20px no-repeat,repeating-linear-gradient(90deg,transparent 0 7px,#7ba3a0 7px 8px,transparent 8px 15px) 0 0/150px 11px no-repeat}
+#dial .on{color:var(--deep);font-weight:700}
+.dial::after{content:"";position:absolute;left:calc(50% - 1.5px);top:0;height:26px;width:3px;background:#e03c1d;border-radius:0 0 2px 2px;pointer-events:none}
+.play{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;padding:12px 20px}
+.now{display:flex;gap:14px;align-items:center}
+#art{width:56px;height:56px;border-radius:10px;background:var(--raise);color:var(--ink);display:grid;place-items:center;font:900 22px var(--disp);flex:none;overflow:hidden}
+#art img{width:100%;height:100%;object-fit:contain;background:#fff}
+#name{font:900 21px/1.15 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+#where{font-size:14px;color:#3d6264;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#where.bad{color:#b32a0f;font-weight:700}
+footer .ic{color:var(--deep)}footer .ic:hover{background:#d4e5d6;color:var(--deep)}
+footer .ic[aria-pressed=true]{color:#e03c1d}
+.mid,.end{display:flex;align-items:center;gap:6px}.end{justify-content:flex-end}
+#go{width:60px;height:60px;border-radius:50%;background:var(--hot);color:#2b0a03;display:grid;place-items:center}
+#go:hover{background:#ff7359}#go svg{width:28px;height:28px;fill:currentColor}
+#go.busy svg{animation:b .7s infinite alternate}@keyframes b{to{opacity:.25}}
+#vol{width:100px;accent-color:#e03c1d;height:44px}
+footer select{width:auto;background:transparent;border-color:#a9c6bd;color:var(--deep);font-size:14px}
+footer option{color:#000;background:#fff}
+@media(max-width:1000px){#vol{display:none}body{grid-template-columns:320px minmax(0,1fr)}}
+@media(max-width:760px){
+body{grid-template:minmax(0,46fr) minmax(0,54fr) auto/minmax(0,1fr)}
+main{grid-row:1}aside{grid-row:2}footer{grid-row:3}
+.top{padding:10px 16px 8px}.top hgroup{display:none}.chips{padding-inline:16px}nav{padding-inline:16px}
+.play{grid-template-columns:minmax(0,1fr) auto;padding:8px 12px;gap:8px}
+.end #sleep,.end #site,.end #copy,#art{display:none}.end{grid-column:2;grid-row:1}.mid{grid-column:3;grid-row:1}
+.play{grid-template-columns:minmax(0,1fr) auto auto}#prev,#next{display:none}#go{width:50px;height:50px}#name{font-size:18px}
+.dial,#dial button{height:52px}#dial button{padding-top:22px}
+.tools{right:12px;top:12px}#zin,#zout,#lucky span{display:none}#lucky{padding:0 11px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<aside aria-label="Stations">
+  <div class="top">
+    <hgroup><h1>Longwave</h1><p id="count">Live radio from around the world</p></hgroup>
+    <div class="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="q" type="search" placeholder="Search every station" aria-label="Search stations by name" autocomplete="off"></div>
+    <div class="two">
+      <select id="country" aria-label="Country"><option value="">All countries</option></select>
+      <select id="sort" aria-label="Sort by"><option value="clickcount">Most played</option><option value="votes">Most voted</option><option value="clicktrend">Rising</option><option value="random">Shuffled</option></select>
+    </div>
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="Genre"></div>
+  <nav id="tabs"><button data-t="all">Stations</button><button data-t="near">Nearby</button><button data-t="fav">Saved</button><button data-t="rec">Recent</button></nav>
+  <ul id="list"></ul>
+</aside>
+<main id="stage">
+  <canvas id="globe" role="img" aria-label="Globe with a dot for each radio station. Drag to spin, scroll to zoom, click a dot to listen. The list has the same stations."></canvas>
+  <div id="tip" hidden></div>
+  <div id="load"><span>Finding stations</span><i></i></div>
+  <div class="tools">
+    <button id="lucky" aria-label="Take me anywhere" title="Play a random station (R)"><svg viewBox="0 0 24 24"><path d="M3 7h3c5 0 7 10 12 10h3M3 17h3c2 0 3.500-1.500 4.800-3.500M14 9.500C15.200 8 16.500 7 18 7h3M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"/></svg><span>Take me anywhere</span></button>
+    <button class="ic" id="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="ic" id="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  </div>
+</main>
+<footer>
+  <div class="dial"><div id="dial" aria-label="Tuning dial"></div></div>
+  <div class="play">
+    <div class="now"><div id="art" aria-hidden="true"></div><div><div id="name">Pick a dot on the globe</div><div id="where" role="status">or press R for a random station</div></div></div>
+    <div class="mid">
+      <button class="ic" id="prev" aria-label="Previous station"><svg viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></svg></button>
+      <button id="go" aria-label="Play"></button>
+      <button class="ic" id="next" aria-label="Next station"><svg viewBox="0 0 24 24"><path d="m5 5 10 7-10 7zM19 5v14"/></svg></button>
+    </div>
+    <div class="end">
+      <button class="ic" id="love" aria-label="Save station" aria-pressed="false"></button>
+      <button class="ic" id="copy" aria-label="Copy stream link" title="Copy stream link"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button>
+      <a class="ic" id="site" target="_blank" rel="noopener noreferrer" aria-label="Station website" title="Station website" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
+      <select id="sleep" aria-label="Sleep timer"><option value="0">Sleep off</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option></select>
+      <input id="vol" type="range" min="0" max="1" step=".01" aria-label="Volume">
+    </div>
+  </div>
+</footer>
+<audio id="au" preload="none"></audio>
+<script>/*LIBS*/</script>
+<script>const LAND={lo:/*LAND110*/,hi:/*LAND50*/};</script>
+<script>
+{
+const $=i=>document.getElementById(i), rad=Math.PI/180;
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const HEART='<svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4.300 4.300 0 0 1 8-2 4.300 4.300 0 0 1 8 2c0 6-8 11-8 11z"/></svg>';
+const PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>', STOP='<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>';
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('lw-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('lw-'+k,JSON.stringify(v))}catch{}}};
+
+/* ---------- Radio Browser API, with mirror fallback ---------- */
+const MIRRORS=['de1','nl1','at1','all'].map(h=>`https://${h}.api.radio-browser.info`);
+let mirror=0;
+async function api(path,params={}){
+  let err;
+  for(let i=0;i<MIRRORS.length;i++){
+    const m=(mirror+i)%MIRRORS.length, c=new AbortController(), t=setTimeout(()=>c.abort(),25000);
+    try{
+      const r=await fetch(`${MIRRORS[m]}/json/${path}?${new URLSearchParams(params)}`,{signal:c.signal});
+      if(!r.ok) throw Error('HTTP '+r.status);
+      const j=await r.json(); mirror=m; return j;
+    }catch(e){err=e}finally{clearTimeout(t)}
+  }
+  throw err;
+}
+let region; try{region=new Intl.DisplayNames(['en'],{type:'region'})}catch{}
+const land=(cc,f)=>{try{return region.of(cc)||f}catch{return f||''}};
+const slim=s=>({id:s.stationuuid,n:(s.name||'').trim()||'Unnamed station',u:s.url_resolved||s.url,h:s.hls,w:s.homepage,i:s.favicon,
+  t:(s.tags||'').toLowerCase(),c:s.countrycode,p:[s.state,land(s.countrycode,s.country)].filter(Boolean).join(', '),
+  l:s.language,b:s.bitrate,k:s.clickcount,la:s.geo_lat,lo:s.geo_long});
+
+/* ---------- Cached station map (24 h, IndexedDB) ---------- */
+const idb=(mode,fn)=>new Promise(res=>{try{const o=indexedDB.open('longwave',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('kv'); o.onerror=()=>res();
+  o.onsuccess=()=>{const q=fn(o.result.transaction('kv',mode).objectStore('kv')); q.onsuccess=()=>res(q.result); q.onerror=()=>res()}}catch{res()}});
+
+/* ---------- State ---------- */
+let geo=[], list=[], tab='all', genre='', cur=null, state='idle', near=[], nearName='', page=0, more=false, req=0, listErr=false;
+let fav=store.get('fav',[]), rec=store.get('rec',[]);
+const isFav=s=>s&&fav.some(f=>f.id===s.id);
+
+/* ---------- Globe ---------- */
+const cv=$('globe'), cx=cv.getContext('2d'), stage=$('stage');
+const loLand=topojson.feature(LAND.lo,LAND.lo.objects.land), hiLand=topojson.feature(LAND.hi,LAND.hi.objects.land);
+const proj=d3.geoOrthographic().clipAngle(90).precision(.4), path=d3.geoPath(proj,cx), grid=d3.geoGraticule10();
+let W=0,H=0,D=1,lon=store.get('lon',5),lat=20,zoom=1,dirty=true,moving=0,vx=0,vy=0,fly=null,touched=false,hover=null;
+const base=()=>Math.min(W,H)*.43, R=()=>base()*zoom;
+new ResizeObserver(()=>{W=stage.clientWidth;H=stage.clientHeight;D=Math.min(devicePixelRatio||1,2);cv.width=W*D;cv.height=H*D;dirty=true}).observe(stage);
+
+function setPoints(a){for(const s of a){const c=Math.cos(s.la*rad);s.x=c*Math.cos(s.lo*rad);s.y=c*Math.sin(s.lo*rad);s.z=Math.sin(s.la*rad)}}
+function frameMath(){const a=lon*rad,b=lat*rad;return{ca:Math.cos(a),sa:Math.sin(a),cb:Math.cos(b),sb:Math.sin(b),r:R()}}
+function xy(s,m){const f=s.x*m.ca+s.y*m.sa, z=m.sb*s.z+m.cb*f; if(z<.02) return null;
+  return [W/2+m.r*(s.y*m.ca-s.x*m.sa), H/2-m.r*(m.cb*s.z-m.sb*f)]}
+const shown=s=>(!genre||s.t.includes(genre))&&(!$('country').value||s.c===$('country').value);
+function sun(){ // subsolar point, good to about a degree
+  const n=Date.now()/864e5-10957.5, g=(357.528+.9856003*n)*rad, L=280.46+.9856474*n;
+  const e=(L+1.915*Math.sin(g)+.02*Math.sin(2*g))*rad, ob=23.439*rad;
+  const dec=Math.asin(Math.sin(ob)*Math.sin(e))/rad, ra=Math.atan2(Math.cos(ob)*Math.sin(e),Math.cos(e))/rad;
+  let lo=(ra-(280.46061837+360.98564736629*n))%360; if(lo>180)lo-=360; if(lo<-180)lo+=360; return[lo,dec]}
+const halo=(x,y,r,c,w)=>{cx.beginPath();cx.arc(x,y,r,0,7);cx.strokeStyle=c;cx.lineWidth=w;cx.stroke()};
+
+const still0=document.createElement('canvas'); // the finished globe, reused while only the pulse moves
+function pulse(now){cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(still0,0,0);cx.setTransform(D,0,0,D,0,0);overlay(now,frameMath(),Math.min(4.2,1.1+zoom*.32))}
+function draw(now){
+  const r=R(), busy=moving||fly||Math.abs(vx)+Math.abs(vy)>.01||!touched;
+  cx.setTransform(D,0,0,D,0,0); cx.clearRect(0,0,W,H);
+  proj.scale(r).translate([W/2,H/2]).rotate([-lon,-lat]).clipExtent([[-5,-5],[W+5,H+5]]);
+  // air, sea
+  const air=cx.createRadialGradient(W/2,H/2,r*.97,W/2,H/2,r*1.13); air.addColorStop(0,'rgba(150,226,214,.4)'); air.addColorStop(1,'rgba(150,226,214,0)');
+  cx.fillStyle=air; cx.beginPath(); cx.arc(W/2,H/2,r*1.13,0,7); cx.fill();
+  const sea=cx.createRadialGradient(W/2-r*.35,H/2-r*.4,r*.1,W/2,H/2,r); sea.addColorStop(0,'#239097'); sea.addColorStop(1,'#0f5f66');
+  cx.fillStyle=sea; cx.beginPath(); cx.arc(W/2,H/2,r,0,7); cx.fill();
+  cx.beginPath(); path(grid); cx.strokeStyle='rgba(255,255,255,.08)'; cx.lineWidth=1; cx.stroke();
+  cx.beginPath(); path(busy?loLand:hiLand); cx.fillStyle='#d5e6c9'; cx.fill();
+  // night side, with a twilight step
+  const [sl,sd]=sun(), dark=[sl+180,-sd];
+  for(const a of [90,81]){cx.beginPath(); path(d3.geoCircle().center(dark).radius(a).precision(3)()); cx.fillStyle='rgba(4,34,44,.38)'; cx.fill()}
+  // stations
+  const m=frameMath(), z=Math.min(4.2,1.1+zoom*.32), small=z<2.2;
+  cx.beginPath();
+  for(const s of geo){ if(!shown(s)) continue; const p=xy(s,m); if(!p||p[0]<0||p[1]<0||p[0]>W||p[1]>H) continue;
+    if(small) cx.rect(p[0]-z,p[1]-z,z*2,z*2); else{cx.moveTo(p[0]+z,p[1]);cx.arc(p[0],p[1],z,0,7)} }
+  cx.fillStyle='#ff5b3d'; cx.fill();
+  still0.width=cv.width;still0.height=cv.height;still0.getContext('2d').drawImage(cv,0,0);overlay(now,m,z);
+}
+function overlay(now,m,z){
+  if(hover){const p=xy(hover,m); if(p) halo(p[0],p[1],z+5,'#fff',2)}
+  if(cur&&cur.x!==undefined){const p=xy(cur,m); if(p){
+    if(state==='playing'&&!still) for(const o of [0,.5]){const f=(now/2400+o)%1; halo(p[0],p[1],8+f*34,`rgba(255,255,255,${.9*(1-f)})`,2)}
+    cx.beginPath();cx.arc(p[0],p[1],8,0,7);cx.fillStyle='#fff';cx.fill();cx.beginPath();cx.arc(p[0],p[1],4.5,0,7);cx.fillStyle='#e03c1d';cx.fill()}}
+}
+const wrap=a=>((a+540)%360+360)%360-180, clampLat=a=>Math.max(-85,Math.min(85,a));
+function flyTo(lo,la,z=zoom){touched=true;vx=vy=0;
+  if(still){lon=lo;lat=clampLat(la);zoom=z;dirty=true;return}
+  fly={t:performance.now(),lo:lon,dl:wrap(lo-lon),la:lat,db:clampLat(la)-lat,z:zoom,dz:z/zoom}}
+let last=0;
+function tick(now){
+  const dt=Math.min(50,now-last); last=now;
+  if(fly){const p=Math.min(1,(now-fly.t)/1100),e=1-(1-p)**3; lon=wrap(fly.lo+fly.dl*e);lat=fly.la+fly.db*e;zoom=fly.z*fly.dz**e;if(p===1)fly=null;dirty=true}
+  else if(!moving&&Math.abs(vx)+Math.abs(vy)>.01){lon=wrap(lon+vx);lat=clampLat(lat+vy);vx*=.94;vy*=.94;if(Math.abs(vx)+Math.abs(vy)<=.01)vx=vy=0;dirty=true}
+  else if(!touched&&!still){lon=wrap(lon+dt*.004);dirty=true}
+  if(dirty){dirty=false;draw(now)}else if(state==='playing'&&cur?.x!==undefined&&!still)pulse(now);
+  requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+setInterval(()=>dirty=true,60000);
+
+function pick(px,py,reach){let best=null,bd=reach*reach;const m=frameMath();
+  for(const s of geo){if(!shown(s))continue;const p=xy(s,m);if(!p)continue;const d=(p[0]-px)**2+(p[1]-py)**2;if(d<bd||(d===bd&&best&&s.k>best.k)){bd=d;best=s}}return best}
+const pts=new Map(); let down=null,pinch=0;
+const at=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+const setZoom=z=>{zoom=Math.max(.8,Math.min(60,z));touched=true;dirty=true};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const p=at(e);pts.set(e.pointerId,p);touched=true;fly=null;vx=vy=0;moving=1;
+  if(pts.size===1)down={p,far:false};else{down&&(down.far=true);pinch=0}$('tip').hidden=true;cv.classList.add('drag')});
+cv.addEventListener('pointermove',e=>{const p=at(e),o=pts.get(e.pointerId);
+  if(!o){if(e.pointerType!=='mouse')return;const s=pick(...p,12);if(s!==hover){hover=s;dirty=true}cv.classList.toggle('pick',!!s);const t=$('tip');t.hidden=!s;
+    if(s){t.textContent=s.n+(s.p?' · '+s.p:'');t.style.left=Math.max(130,Math.min(W-130,p[0]))+'px';t.style.top=Math.max(50,p[1])+'px'}return}
+  pts.set(e.pointerId,p);
+  if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)setZoom(zoom*d/pinch);pinch=d;return}
+  if(Math.hypot(p[0]-down.p[0],p[1]-down.p[1])>6)down.far=true;
+  if(!down.far)return;
+  const k=1/(R()*rad);vx=-(p[0]-o[0])*k/Math.max(.3,Math.cos(lat*rad));vy=(p[1]-o[1])*k;lon=wrap(lon+vx);lat=clampLat(lat+vy);down.t=performance.now();dirty=true});
+const up=e=>{if(!pts.delete(e.pointerId))return;pinch=0;if(pts.size)return;moving=0;dirty=true;cv.classList.remove('drag');
+  if(still||performance.now()-(down.t||0)>60)vx=vy=0;
+  if(e.type==='pointerup'&&!down.far){const s=pick(...at(e),e.pointerType==='mouse'?14:26);if(s)openNear(s)}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerleave',()=>{hover=null;$('tip').hidden=true;dirty=true});
+let wheelT;cv.addEventListener('wheel',e=>{e.preventDefault();fly=null;moving=1;setZoom(zoom*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)));clearTimeout(wheelT);wheelT=setTimeout(()=>{moving=0;dirty=true},150)},{passive:false});
+$('zin').onclick=()=>flyTo(lon,lat,Math.min(60,zoom*1.8));$('zout').onclick=()=>flyTo(lon,lat,Math.max(.8,zoom/1.8));
+
+/* ---------- Lists ---------- */
+function around(s){return geo.filter(shown).map(g=>[g,Math.round((1-(g.x*s.x+g.y*s.y+g.z*s.z))*1e7)]).sort((a,b)=>a[1]-b[1]||b[0].k-a[0].k).slice(0,60).map(a=>a[0])}
+function openNear(s){near=around(s);nearName=s.p;setTab('near');play(near[0]?.la===s.la&&near[0]?.lo===s.lo?near[0]:s)}
+function setTab(t){tab=t;for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.t===t);
+  if(t==='all')return search();req++;more=false;list=t==='near'?near:t==='fav'?fav:rec;render();$('list').scrollTop=0}
+async function search(next){
+  const id=++req;listErr=false;page=next?page+1:0;
+  if(!next){list=[];$('list').innerHTML='<li class="note">Searching</li>'}
+  const p={limit:80,offset:page*80,hidebroken:true,order:$('sort').value,reverse:true};
+  if($('q').value.trim())p.name=$('q').value.trim(); if(genre)p.tag=genre; if($('country').value)p.countrycode=$('country').value;
+  try{const a=(await api('stations/search',p)).map(slim);if(id!==req)return;const seen=new Set(list.map(s=>s.id));
+    more=a.length===80;list=list.concat(a.filter(s=>!seen.has(s.id)));setPoints(list.filter(s=>s.la!=null))}
+  catch{if(id!==req)return;listErr=true;more=false}
+  render()}
+const EMPTY={all:'No station matches. Try fewer letters, or clear the genre or country.',near:'Click any dot on the globe to hear that place and see its neighbours here.',fav:'Nothing saved yet. Tap the heart on a station to keep it here.',rec:'Stations you play will show up here.'};
+function render(){
+  const ul=$('list');
+  if(listErr&&tab==='all'&&!list.length){ul.innerHTML='<li class="note"><div>Can’t reach the station directory. If this is a preview inside another app, open the file in your own browser. Otherwise check your connection.<br><button data-a="retry">Try again</button></div></li>';buildDial();return}
+  if(!list.length){ul.innerHTML=`<li class="note">${EMPTY[tab]}</li>`;buildDial();return}
+  ul.innerHTML=(tab==='near'?`<li class="note" style="padding:10px">Closest to ${esc(nearName||'your pick')}</li>`:'')+list.map((s,i)=>{
+    const sub=[s.p,s.t.split(',').filter(Boolean).slice(0,2).join(', '),s.b?s.b+' kbps':''].filter(Boolean).join(' · ');
+    return `<li data-id="${esc(s.id)}"><button class="row" data-i="${i}"><b>${esc(s.n)}</b><span>${esc(sub)}</span></button><button class="ic" data-f="${i}" aria-label="Save ${esc(s.n)}" aria-pressed="${isFav(s)}">${HEART}</button></li>`}).join('')
+    +(more?'<li><button class="more" data-a="more" style="margin:12px auto">Show more</button></li>':'');
+  mark();buildDial()}
+function mark(){for(const li of $('list').children)li.classList.toggle('on',!!cur&&li.dataset.id===cur.id)}
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.a==='more'){b.textContent='Loading';search(true)}
+  else if(b.dataset.a==='retry'){search();if(!geo.length)loadGeo();loadMeta()}
+  else if(b.dataset.f)toggleFav(list[b.dataset.f]);
+  else play(list[b.dataset.i],true)};
+function toggleFav(s){if(!s)return;fav=isFav(s)?fav.filter(f=>f.id!==s.id):[s,...fav];store.set('fav',fav);
+  const top=$('list').scrollTop;if(tab==='fav')list=fav;render();$('list').scrollTop=top;showNow()}
+
+/* ---------- Tuning dial: the current list, laid on a scale ---------- */
+let dialItems=[],userDial=false,dialT;
+function buildDial(){
+  let i=cur?list.findIndex(s=>s.id===cur.id):0;
+  if(i<0){if(dialItems.some(s=>s.id===cur.id))return;dialItems=[cur,...list.slice(0,40)]}
+  else{const a=Math.max(0,i-30);dialItems=list.slice(a,a+61)}
+  $('dial').innerHTML=dialItems.map((s,i)=>`<button data-i="${i}" tabindex="-1">${esc(s.n)}</button>`).join('');needle(false)}
+function needle(smooth){const i=cur?dialItems.findIndex(s=>s.id===cur.id):-1;[...$('dial').children].forEach((b,k)=>b.classList.toggle('on',k===i));
+  userDial=false;$('dial').scrollTo({left:Math.max(0,i)*150,behavior:smooth&&!still?'smooth':'instant'})}
+$('dial').onclick=e=>{const b=e.target.closest('button');if(b)play(dialItems[b.dataset.i],true)};
+for(const t of ['wheel','touchstart'])$('dial').addEventListener(t,()=>userDial=true,{passive:true});
+$('dial').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();if(!$('dial').lock){$('dial').lock=1;setTimeout(()=>$('dial').lock=0,180);$('dial').scrollBy({left:Math.sign(e.deltaY)*150,behavior:'smooth'})}}},{passive:false});
+$('dial').addEventListener('scroll',()=>{clearTimeout(dialT);dialT=setTimeout(()=>{if(!userDial)return;userDial=false;const s=dialItems[Math.round($('dial').scrollLeft/150)];if(s&&s.id!==cur?.id)play(s,true)},380)});
+function step(d){const i=cur?dialItems.findIndex(s=>s.id===cur.id):-1,n=dialItems.length;if(n)play(dialItems[(i+d+n)%n],true)}
+
+/* ---------- Player ---------- */
+const au=$('au');let run=0,hls=null,timer,ac,hiss;
+au.volume=store.get('vol',.8);$('vol').value=au.volume;
+function noise(on){ // soft static between stations
+  try{if(on&&!ac){ac=new (window.AudioContext||webkitAudioContext)();const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+      const s=ac.createBufferSource(),f=ac.createBiquadFilter();s.buffer=b;s.loop=true;f.type='bandpass';f.frequency.value=1800;f.Q.value=.6;hiss=ac.createGain();hiss.gain.value=0;s.connect(f).connect(hiss).connect(ac.destination);s.start()}
+    if(ac){if(on)ac.resume();hiss.gain.setTargetAtTime(on?.045*au.volume:0,ac.currentTime,on?.05:.25)}}catch{}}
+function silence(){clearTimeout(timer);if(hls){hls.destroy();hls=null}au.pause();au.removeAttribute('src');au.load()}
+let hlsLib;const getHls=()=>hlsLib||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.js';s.onload=()=>ok(window.Hls);s.onerror=()=>{hlsLib=null;no()};document.head.append(s)});
+let luckyLeft=0;
+async function play(s,go){
+  if(!s)return;const id=++run;silence();cur=s;state='tuning';if(s.x===undefined&&s.la!=null)setPoints([s]);
+  if(go!==false&&s.la!=null)flyTo(s.lo,s.la,Math.max(zoom,go==='far'?2.2:1));
+  noise(true);showNow();mark();dialItems.some(d=>d.id===s.id)?needle(true):buildDial();dirty=true;
+  // The stream itself needs no key; this only counts the play, as the directory asks.
+  fetch(`${MIRRORS[mirror]}/json/url/${encodeURIComponent(s.id)}`).catch(()=>{});
+  const fail=()=>{if(id!==run)return;run++;silence();state='error';if(luckyLeft>0){luckyLeft--;return lucky(true)}noise(false);showNow();dirty=true};
+  timer=setTimeout(fail,15000);
+  au.onplaying=()=>{if(id!==run)return;clearTimeout(timer);state='playing';luckyLeft=0;noise(false);rec=[s,...rec.filter(r=>r.id!==s.id)].slice(0,50);store.set('rec',rec);showNow();dirty=true};
+  au.onwaiting=()=>{if(id===run&&state==='playing'){state='tuning';timer=setTimeout(fail,15000);showNow()}};
+  au.onerror=au.onended=fail;
+  // An https page may not load http audio, so ask for the secure version there.
+  const url=location.protocol==='https:'?s.u.replace(/^http:/,'https:'):s.u;
+  if(!/^https?:/i.test(url))return fail();
+  try{
+    if((s.h||/\.m3u8/i.test(url))&&!au.canPlayType('application/vnd.apple.mpegurl')){const H=await getHls();if(id!==run)return;hls=new H();hls.on(H.Events.ERROR,(_,d)=>d.fatal&&fail());hls.loadSource(url);hls.attachMedia(au)}
+    else au.src=url;
+    await au.play();
+  }catch(e){if(id!==run)return;if(e?.name==='NotAllowedError'){run++;silence();state='idle';noise(false);showNow()}else if(e?.name!=='AbortError')fail()}}
+function stop(){run++;silence();state='idle';noise(false);showNow();dirty=true}
+const toggle=()=>state==='playing'||state==='tuning'?stop():cur?play(cur,false):lucky();
+function lucky(again){const pool=geo.filter(shown);const s=pool.length?pool[Math.random()*pool.length|0]:list[Math.random()*list.length|0];if(!s)return;
+  if(again!==true)luckyLeft=5;if(pool.length){near=around(s);nearName=s.p;setTab('near')}play(s,'far')}
+let artFor;
+function showNow(){
+  const s=cur;$('go').innerHTML=state==='playing'||state==='tuning'?STOP:PLAY;$('go').classList.toggle('busy',state==='tuning');$('go').setAttribute('aria-label',state==='playing'||state==='tuning'?'Stop':'Play');
+  $('love').innerHTML=HEART;$('love').setAttribute('aria-pressed',isFav(s));if(!s)return;
+  $('name').textContent=$('name').title=s.n;const w=$('where');w.classList.toggle('bad',state==='error');
+  w.textContent=state==='error'?'This station isn’t answering. Try the next one.':(state==='tuning'?'Tuning in to ':'')+([s.p,state==='tuning'?'':s.l].filter(Boolean).join(' · ')||'station');
+  const ok=/^https?:/i.test(s.w||'');$('site').hidden=!ok;if(ok)$('site').href=s.w;
+  document.title=state==='playing'?s.n+' · Longwave':'Longwave world radio';
+  if(artFor!==s.id){artFor=s.id;const a=$('art');a.textContent=(s.n.match(/[\p{L}\p{N}]/u)||['•'])[0].toUpperCase();
+    if(/^https?:/i.test(s.i||'')){const im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onload=()=>artFor===s.id&&a.replaceChildren(im);im.src=s.i}}
+  if('mediaSession'in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:s.n,artist:s.p,album:'Longwave'});navigator.mediaSession.playbackState=state==='playing'?'playing':'paused'}catch{}}
+if('mediaSession'in navigator)for(const [k,f] of [['play',()=>cur&&play(cur,false)],['pause',stop],['stop',stop],['nexttrack',()=>step(1)],['previoustrack',()=>step(-1)]])try{navigator.mediaSession.setActionHandler(k,f)}catch{}
+$('go').onclick=toggle;$('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);$('love').onclick=()=>toggleFav(cur);$('lucky').onclick=lucky;
+$('vol').oninput=e=>{au.volume=+e.target.value;store.set('vol',au.volume)};
+$('copy').onclick=async()=>{if(!cur)return;const w=$('where');try{await navigator.clipboard.writeText(cur.u);w.textContent='Stream link copied'}catch{w.textContent=cur.u}setTimeout(showNow,2500)};
+let sleepT;$('sleep').onchange=e=>{clearTimeout(sleepT);if(+e.target.value)sleepT=setTimeout(()=>{stop();$('sleep').value='0'},e.target.value*6e4)};
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase();
+  if(k===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}else if(k==='arrowright')step(1);else if(k==='arrowleft')step(-1);else if(k==='r')lucky();else if(k==='f')toggleFav(cur);else if(k==='/'){e.preventDefault();$('q').focus()}});
+
+/* ---------- Filters ---------- */
+const GENRES=['','news','jazz','classical','pop','rock','electronic','folk','hip hop','reggae','latin','arabic','talk','sports','ambient','80s'];
+$('chips').innerHTML=GENRES.map(g=>`<button data-g="${g}" aria-pressed="${!g}">${g?g[0].toUpperCase()+g.slice(1):'Everything'}</button>`).join('');
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;genre=b.dataset.g;for(const c of $('chips').children)c.setAttribute('aria-pressed',c===b);dirty=true;setTab('all')};
+let qT;$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>setTab('all'),350)};
+$('sort').onchange=()=>setTab('all');
+$('country').onchange=()=>{dirty=true;setTab('all');const a=geo.filter(shown);if($('country').value&&a.length){const v=a.reduce((t,s)=>[t[0]+s.x,t[1]+s.y,t[2]+s.z],[0,0,0]);flyTo(Math.atan2(v[1],v[0])/rad,Math.atan2(v[2],Math.hypot(v[0],v[1]))/rad,2.6)}};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)};
+
+/* ---------- Loading ---------- */
+async function loadMeta(){
+  api('stats').then(s=>{if(s.stations)$('count').textContent=`${(+s.stations).toLocaleString('en')} stations`}).catch(()=>{});
+  api('countries',{hidebroken:true}).then(a=>{if($('country').length>1)return;$('country').append(...a.filter(c=>c.iso_3166_1?.length===2).map(c=>[land(c.iso_3166_1,c.name),c]).sort((x,y)=>x[0].localeCompare(y[0])).map(([n,c])=>new Option(`${n} (${c.stationcount})`,c.iso_3166_1)))}).catch(()=>{})}
+let loading=false;
+async function loadGeo(){
+  if(loading)return;loading=true;const box=$('load'),txt=box.firstChild;box.hidden=false;txt.textContent='Finding stations';
+  const hit=await idb('readonly',s=>s.get('geo'));
+  if(hit&&Date.now()-hit.t<864e5){geo=hit.a;box.hidden=true;dirty=true;loading=false;return}
+  const seen=new Set(),N=2000,all=[];let done=false;
+  try{for(let o=0;o<60000;o+=N){
+    const a=await api('stations/search',{has_geo_info:true,hidebroken:true,order:'clickcount',reverse:true,limit:N,offset:o});
+    const b=a.map(slim).filter(s=>s.la!=null&&s.lo!=null&&Math.abs(s.la)<=90&&(s.la||s.lo)&&!seen.has(s.id)&&seen.add(s.id));
+    setPoints(b);all.push(...b);geo=all;dirty=true;
+    txt.textContent=`${geo.length.toLocaleString('en')} on the globe`;box.style.setProperty('--p',100*(1-Math.exp(-geo.length/8000))+'%');
+    if(a.length<N){done=true;break}}
+  }catch{}
+  loading=false;
+  if(done&&geo.length){box.hidden=true;idb('readwrite',s=>s.put({t:Date.now(),a:geo},'geo'))}
+  else if(!geo.length)box.hidden=true;else txt.textContent=`${geo.length.toLocaleString('en')} stations loaded, the rest didn’t arrive`}
+showNow();$('go').innerHTML=PLAY;setTab('all');loadMeta();loadGeo();
+}
+</script>
+</body>
+</html>
