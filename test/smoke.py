@@ -1,6 +1,7 @@
 """Browser smoke test. Uses simulated stations, so it needs no network.
 Set CHROME to use an installed browser instead of Playwright's."""
-import io,os,random,wave
+import functools,io,os,random,threading,wave
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
 from playwright.sync_api import sync_playwright
@@ -11,16 +12,18 @@ C=[('Casablanca','MA',33.57,-7.59),('Nouakchott','MR',18.08,-15.97),('Paris','FR
 S=[]
 for i in range(12000):
   c=random.choice(C);sp=5
-  S.append(dict(stationuuid=f'id{i}',name=(f'Radio {c[0]} {i}' if i!=1 else '<img src=x onerror=window.XSS=1> FM'),url='',url_resolved=('https://s.test/dead' if i%10==3 else 'https://s.test/ok.wav'),hls=0,homepage='https://x.test',favicon='',tags=random.choice(['jazz,soul','news,talk','pop']),countrycode=c[1],country=c[1],state=c[0],language='english',bitrate=128,clickcount=12000-i,geo_lat=c[2]+random.gauss(0,sp),geo_long=c[3]+random.gauss(0,sp)))
+  S.append(dict(stationuuid=f'id{i}',name=(f'Radio {c[0]} {i}' if i!=1 else '<img src=x onerror=window.XSS=1> FM'),url='',url_resolved=('https://s.test/dead' if i%10==3 else 'http://s.test/ok.wav' if i%10==4 else 'https://s.test/ok.wav'),hls=0,homepage='https://x.test',favicon='',tags=random.choice(['jazz,soul','news,talk','pop']),countrycode=c[1],country=c[1],state=c[0],language='english',bitrate=128,clickcount=12000-i,geo_lat=c[2]+random.gauss(0,sp),geo_long=c[3]+random.gauss(0,sp)))
 b=io.BytesIO();w=wave.open(b,'wb');w.setnchannels(1);w.setsampwidth(2);w.setframerate(8000);w.writeframes(b'\0\0'*8000*60);w.close()
 def h(r):
   u=urlparse(r.request.url);q={k:v[0] for k,v in parse_qs(u.query).items()};H={'Access-Control-Allow-Origin':'*'}
   if u.scheme in('file','data','blob'):return r.continue_()
+  if u.hostname=='site.test':
+    n=ROOT/'dist'/(u.path.strip('/').split('/')[-1] if '.' in u.path else 'index.html');return r.fulfill(path=n) if n.exists() else r.fulfill(status=404)
   if u.hostname=='s.test':return r.fulfill(status=200,content_type='audio/wav',body=b.getvalue()) if 'ok' in u.path else r.abort()
   if 'radio-browser' not in u.hostname:return r.abort()
   if u.hostname.startswith('de1'):return r.abort() # exercise mirror fallback
   if 'search' in u.path:
-    a=[s for s in S if q.get('name','').lower() in s['name'].lower() and q.get('tag','') in s['tags'] and q.get('countrycode',s['countrycode'])==s['countrycode']]
+    a=[s for s in S if (q.get('is_https')!='true' or s['url_resolved'].startswith('https:')) and q.get('name','').lower() in s['name'].lower() and q.get('tag','') in s['tags'] and q.get('countrycode',s['countrycode'])==s['countrycode']]
     o=int(q['offset']);return r.fulfill(json=a[o:o+int(q['limit'])],headers=H)
   if 'stats' in u.path:return r.fulfill(json={'stations':12000},headers=H)
   if 'countries' in u.path:return r.fulfill(json=[dict(name=c[1],iso_3166_1=c[1],stationcount=900) for c in C],headers=H)
@@ -40,4 +43,15 @@ with sync_playwright() as p:
   t=pg.evaluate("()=>new Promise(r=>{let n=0,t=performance.now();const f=()=>++n<40?requestAnimationFrame(f):r((performance.now()-t)/40);f()})");print('ms/frame',t)
   pg.reload();pg.wait_for_timeout(1500);print('cached load hidden',pg.is_hidden('#load'))
   m=br.new_page(viewport=dict(width=390,height=844));m.on('pageerror',lambda e:errs.append(str(e)));m.route('**/*',h);m.goto(PAGE);m.wait_for_timeout(4000);m.click('#list li:nth-child(1) .row');m.wait_for_timeout(1500);print('mobile overflow',m.evaluate('document.documentElement.scrollWidth'))
+  # Hosted over https: http-only stations are hidden. From disk they are listed.
+  names="[...document.querySelectorAll('#list .row b')].map(b=>b.textContent)"
+  pg.wait_for_timeout(500);assert any(n.endswith(' 4') for n in pg.evaluate(names)),'http station missing from disk version'
+  w=br.new_context(service_workers='block').new_page();w.on('pageerror',lambda e:errs.append(str(e)));w.route('**/*',h);w.goto('https://site.test/globe-radio/');w.wait_for_timeout(4000)
+  got=w.evaluate(names);print('hosted list',len(got),'map',w.evaluate("new Promise(r=>{const o=indexedDB.open('globe-radio');o.onsuccess=()=>{const q=o.result.transaction('kv').objectStore('kv').get('geo');q.onsuccess=()=>r(q.result.a.length+' stations, http: '+q.result.a.filter(s=>s.u.startsWith('http:')).length)}})"))
+  assert len(got)==80 and not any(n.endswith('4') and n!='4' for n in got),'http station listed on https'
+  # Installed: opens offline from the service worker
+  srv=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory=str(ROOT/'dist')));threading.Thread(target=srv.serve_forever,daemon=True).start()
+  c=br.new_context();o=c.new_page();o.on('pageerror',lambda e:errs.append(str(e)));o.goto(f'http://localhost:{srv.server_port}/')
+  assert o.evaluate('Promise.race([navigator.serviceWorker.ready.then(()=>1),new Promise(r=>setTimeout(r,8000))])'),'service worker did not install';o.wait_for_timeout(800);print('install errors',c.new_cdp_session(o).send('Page.getInstallabilityErrors'),'caches',o.evaluate('caches.keys()'))
+  srv.shutdown();srv.server_close();c.set_offline(True);o.reload();o.wait_for_timeout(2500);print('offline:',o.inner_text('h1'),'|',o.inner_text('#list'));assert 'connection' in o.inner_text('#list')
   print('errors',errs);assert not errs and pg.evaluate('window.XSS') is None;br.close()

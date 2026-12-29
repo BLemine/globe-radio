@@ -15,6 +15,7 @@ Globe Radio is a world radio explorer in one HTML page. It has no backend, accou
 - Tuning dial for moving through nearby stations
 - Random station button that skips dead streams
 - Saved and recent stations, sleep timer, media keys and a phone layout
+- Installs as an app from the hosted site, and opens offline (live radio still needs a connection)
 
 | Key | Action |
 | --- | --- |
@@ -40,7 +41,8 @@ Open `dist/index.html` in a browser. It works straight from disk.
 | Path | What it is |
 | --- | --- |
 | `src/app.html` | The whole app: markup, styles and script |
-| `build.js` | Packs the app, map libraries and land data into `dist/index.html` |
+| `public/` | App manifest, icons and service worker |
+| `build.js` | Packs everything into `dist/` |
 | `test/smoke.py` | Browser test against simulated stations |
 
 To run the test:
@@ -57,7 +59,7 @@ Any static host can serve `dist/`. For GitHub Pages, set **Settings > Pages > So
 
 ## Known limits
 
-- On an HTTPS site, stations that only stream over plain HTTP won't play. They can play when the page is opened from disk.
+- Browsers block plain HTTP audio on HTTPS sites, so the hosted version hides stations that only stream over HTTP. Opening `dist/index.html` from disk shows them all.
 - Some listed streams are dead or blocked in certain countries.
 - The first visit downloads the station map, which is then cached for 24 hours.
 

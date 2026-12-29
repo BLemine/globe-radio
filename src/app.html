@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Globe Radio</title>
+<meta name="description" content="Spin the globe and listen to live radio from anywhere.">
+<meta name="theme-color" content="#062a2f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Globe Radio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2312686d'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ff5b3d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Text:wght@400;500;700&display=swap">
 <style>
@@ -92,6 +100,11 @@ main{grid-row:1}aside{grid-row:2}footer{grid-row:3}
 .play{grid-template-columns:minmax(0,1fr) auto auto}#prev,#next{display:none}#go{width:50px;height:50px}#name{font-size:18px}
 .dial,#dial button{height:52px}#dial button{padding-top:22px}
 .tools{right:12px;top:12px}#zin,#zout,#lucky span{display:none}#lucky{padding:0 11px}}
+/* Keep clear of notches and the home bar when installed */
+aside{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)}
+main{--t:env(safe-area-inset-top,0px)}.tools{margin-top:var(--t);margin-right:env(safe-area-inset-right)}#load{margin-top:var(--t)}
+footer{padding-bottom:env(safe-area-inset-bottom)}.play{margin-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+@media(max-width:760px){aside{padding-top:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -165,6 +178,8 @@ async function api(path,params={}){
   }
   throw err;
 }
+// An https page can't play http audio, so the hosted site leaves those stations out. Opened from disk, they stay.
+const SECURE=location.protocol==='https:', only=SECURE?{is_https:true}:{}, playable=s=>!SECURE||/^https:/i.test(s.u);
 let region; try{region=new Intl.DisplayNames(['en'],{type:'region'})}catch{}
 const land=(cc,f)=>{try{return region.of(cc)||f}catch{return f||''}};
 const slim=s=>({id:s.stationuuid,n:(s.name||'').trim()||'Unnamed station',u:s.url_resolved||s.url,h:s.hls,w:s.homepage,i:s.favicon,
@@ -277,16 +292,16 @@ function setTab(t){tab=t;for(const b of $('tabs').children)b.setAttribute('aria-
 async function search(next){
   const id=++req;listErr=false;page=next?page+1:0;
   if(!next){list=[];$('list').innerHTML='<li class="note">Searching</li>'}
-  const p={limit:80,offset:page*80,hidebroken:true,order:$('sort').value,reverse:true};
+  const p={...only,limit:80,offset:page*80,hidebroken:true,order:$('sort').value,reverse:true};
   if($('q').value.trim())p.name=$('q').value.trim(); if(genre)p.tag=genre; if($('country').value)p.countrycode=$('country').value;
   try{const a=(await api('stations/search',p)).map(slim);if(id!==req)return;const seen=new Set(list.map(s=>s.id));
-    more=a.length===80;list=list.concat(a.filter(s=>!seen.has(s.id)));setPoints(list.filter(s=>s.la!=null))}
+    more=a.length===80;list=list.concat(a.filter(s=>playable(s)&&!seen.has(s.id)));setPoints(list.filter(s=>s.la!=null))}
   catch{if(id!==req)return;listErr=true;more=false}
   render()}
 const EMPTY={all:'No station matches. Try fewer letters, or clear the genre or country.',near:'Click any dot on the globe to hear that place and see its neighbours here.',fav:'Nothing saved yet. Tap the heart on a station to keep it here.',rec:'Stations you play will show up here.'};
 function render(){
   const ul=$('list');
-  if(listErr&&tab==='all'&&!list.length){ul.innerHTML='<li class="note"><div>Can’t reach the station directory. If this is a preview inside another app, open the file in your own browser. Otherwise check your connection.<br><button data-a="retry">Try again</button></div></li>';buildDial();return}
+  if(listErr&&tab==='all'&&!list.length){ul.innerHTML='<li class="note"><div>'+(navigator.onLine?'Can’t reach the station directory. '+(self!==top?'This looks like a preview inside another app, so open the page in your own browser.':'Check your connection, then try again.'):'You’re offline. Live radio needs a connection, and stations will load when you’re back.')+'<br><button data-a="retry">Try again</button></div></li>';buildDial();return}
   if(!list.length){ul.innerHTML=`<li class="note">${EMPTY[tab]}</li>`;buildDial();return}
   ul.innerHTML=(tab==='near'?`<li class="note" style="padding:10px">Closest to ${esc(nearName||'your pick')}</li>`:'')+list.map((s,i)=>{
     const sub=[s.p,s.t.split(',').filter(Boolean).slice(0,2).join(', '),s.b?s.b+' kbps':''].filter(Boolean).join(' · ');
@@ -355,7 +370,7 @@ function showNow(){
   const s=cur;$('go').innerHTML=state==='playing'||state==='tuning'?STOP:PLAY;$('go').classList.toggle('busy',state==='tuning');$('go').setAttribute('aria-label',state==='playing'||state==='tuning'?'Stop':'Play');
   $('love').innerHTML=HEART;$('love').setAttribute('aria-pressed',isFav(s));if(!s)return;
   $('name').textContent=$('name').title=s.n;const w=$('where');w.classList.toggle('bad',state==='error');
-  w.textContent=state==='error'?'This station isn’t answering. Try the next one.':(state==='tuning'?'Tuning in to ':'')+([s.p,state==='tuning'?'':s.l].filter(Boolean).join(' · ')||'station');
+  w.textContent=state==='error'?(!navigator.onLine?'You’re offline. Live radio needs a connection.':playable(s)?'This station isn’t answering. Try the next one.':'This station has no secure stream, so it can’t play here.'):(state==='tuning'?'Tuning in to ':'')+([s.p,state==='tuning'?'':s.l].filter(Boolean).join(' · ')||'station');
   const ok=/^https?:/i.test(s.w||'');$('site').hidden=!ok;if(ok)$('site').href=s.w;
   document.title=state==='playing'?s.n+' · Globe Radio':'Globe Radio';
   if(artFor!==s.id){artFor=s.id;const a=$('art');a.textContent=(s.n.match(/[\p{L}\p{N}]/u)||['•'])[0].toUpperCase();
@@ -386,19 +401,23 @@ let loading=false;
 async function loadGeo(){
   if(loading)return;loading=true;const box=$('load'),txt=box.firstChild;box.hidden=false;txt.textContent='Finding stations';
   const hit=await idb('readonly',s=>s.get('geo'));
-  if(hit&&Date.now()-hit.t<864e5){geo=hit.a;box.hidden=true;dirty=true;loading=false;return}
+  const old=hit?.a?.length?hit.a:null;
+  if(old){geo=old;dirty=true;if(Date.now()-hit.t<864e5||!navigator.onLine){box.hidden=true;loading=false;return}}
   const seen=new Set(),N=2000,all=[];let done=false;
   try{for(let o=0;o<60000;o+=N){
-    const a=await api('stations/search',{has_geo_info:true,hidebroken:true,order:'clickcount',reverse:true,limit:N,offset:o});
-    const b=a.map(slim).filter(s=>s.la!=null&&s.lo!=null&&Math.abs(s.la)<=90&&(s.la||s.lo)&&!seen.has(s.id)&&seen.add(s.id));
-    setPoints(b);all.push(...b);geo=all;dirty=true;
-    txt.textContent=`${geo.length.toLocaleString('en')} on the globe`;box.style.setProperty('--p',100*(1-Math.exp(-geo.length/8000))+'%');
+    const a=await api('stations/search',{...only,has_geo_info:true,hidebroken:true,order:'clickcount',reverse:true,limit:N,offset:o});
+    const b=a.map(slim).filter(s=>playable(s)&&s.la!=null&&s.lo!=null&&Math.abs(s.la)<=90&&(s.la||s.lo)&&!seen.has(s.id)&&seen.add(s.id));
+    setPoints(b);all.push(...b);if(!old)geo=all;dirty=true;
+    txt.textContent=old?'Refreshing stations':`${all.length.toLocaleString('en')} on the globe`;box.style.setProperty('--p',100*(1-Math.exp(-all.length/8000))+'%');
     if(a.length<N){done=true;break}}
+    if(done&&all.length){geo=all;dirty=true}
   }catch{}
   loading=false;
   if(done&&geo.length){box.hidden=true;idb('readwrite',s=>s.put({t:Date.now(),a:geo},'geo'))}
-  else if(!geo.length)box.hidden=true;else txt.textContent=`${geo.length.toLocaleString('en')} stations loaded, the rest didn’t arrive`}
+  else if(old||!geo.length)box.hidden=true;else txt.textContent=`${geo.length.toLocaleString('en')} stations loaded, the rest didn’t arrive`}
 showNow();$('go').innerHTML=PLAY;setTab('all');loadMeta();loadGeo();
+addEventListener('online',()=>{if(listErr&&tab==='all')search();loadMeta();loadGeo()});
+if('serviceWorker'in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
