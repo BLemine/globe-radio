@@ -4,7 +4,14 @@ const FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'ic
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => e.waitUntil(
-  caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
+  // Right after a deploy the server can still hand out the old page. Installing that would pin it, so check first:
+  // if the page isn't this version, installing fails and the browser tries again later.
+  fetch('./', { cache: 'reload' }).then(r => r.text()).then(async html => {
+    if (!html.includes('content="__VERSION__"')) throw Error('page not deployed yet');
+    const c = await caches.open(CACHE);
+    await c.addAll(FILES.filter(f => f !== './').map(f => new Request(f, { cache: 'reload' })));
+    await c.put('./', new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+  }).then(() => self.skipWaiting())));
 
 // github.io shares one origin between projects, so only this app's caches are removed.
 self.addEventListener('activate', e => e.waitUntil(

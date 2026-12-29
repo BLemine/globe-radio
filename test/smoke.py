@@ -1,10 +1,11 @@
 """Browser smoke test. Uses simulated stations, so it needs no network.
 Set CHROME to use an installed browser instead of Playwright's."""
-import functools,io,os,random,threading,wave
+import functools,io,os,random,re,shutil,tempfile,threading,wave
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
 from playwright.sync_api import sync_playwright
+DOWN=[]
 ROOT=Path(__file__).resolve().parent.parent
 PAGE=(ROOT/'dist/index.html').as_uri()
 random.seed(4)
@@ -19,6 +20,7 @@ def h(r):
   if u.scheme in('file','data','blob'):return r.continue_()
   if u.hostname=='site.test':
     n=ROOT/'dist'/(u.path.strip('/').split('/')[-1] if '.' in u.path else 'index.html');return r.fulfill(path=n) if n.exists() else r.fulfill(status=404)
+  if u.hostname=='s.test' and DOWN:return r.abort()
   if u.hostname=='s.test':return r.fulfill(status=200,content_type='audio/wav',body=b.getvalue()) if 'ok' in u.path else r.abort()
   if 'radio-browser' not in u.hostname:return r.abort()
   if u.hostname.startswith('de1'):return r.abort() # exercise mirror fallback
@@ -47,6 +49,12 @@ with sync_playwright() as p:
   pg.click('h1');shot=lambda:(pg.wait_for_timeout(700),pg.evaluate("document.getElementById('globe').toDataURL().length"))[1]
   on=lambda:pg.get_attribute('#names','aria-pressed');assert on()=='true';a=shot();pg.keyboard.press('l');b_=shot();print('names on/off',a,b_);assert on()=='false' and a>b_
   pg.reload();pg.wait_for_timeout(500);assert on()=='false';pg.keyboard.press('l');assert on()=='true'
+  # A dropped station reconnects by itself, and stopping cancels that
+  st="document.body.dataset.state";pg.click('[data-t=all]');pg.fill('#q','Radio Berlin 0');pg.wait_for_timeout(900);pg.click('#list li:nth-child(1) .row');pg.wait_for_function(st+"==='playing'")
+  drop="document.getElementById('au').dispatchEvent(new Event('error'))"
+  DOWN.append(1);pg.evaluate(drop);pg.wait_for_timeout(1600);print('drop:',pg.evaluate(st),'|',T('where'));assert pg.evaluate(st)=='retry' and T('where')=='Reconnecting'
+  DOWN.clear();pg.wait_for_function(st+"==='playing'",timeout=9000);print('back:',pg.evaluate(st))
+  DOWN.append(1);pg.evaluate(drop);pg.wait_for_timeout(200);pg.click('#go');DOWN.clear();pg.wait_for_timeout(2500);assert pg.evaluate(st)=='idle';pg.fill('#q','');pg.wait_for_timeout(900)
   # Phone: enough list rows, tabs stay put while scrolling, one launch screen matches
   mc=br.new_context(viewport=dict(width=393,height=852),device_scale_factor=3,is_mobile=True,has_touch=True);k=mc.new_page();k.on('pageerror',lambda e:errs.append(str(e)));k.route('**/*',h);k.goto(PAGE);k.wait_for_timeout(3500)
   assert k.inner_text('#name').startswith('Tap')
@@ -59,6 +67,16 @@ with sync_playwright() as p:
   w=br.new_context(service_workers='block').new_page();w.on('pageerror',lambda e:errs.append(str(e)));w.route('**/*',h);w.goto('https://site.test/globe-radio/');w.wait_for_timeout(4000)
   got=w.evaluate(names);print('hosted list',len(got),'map',w.evaluate("new Promise(r=>{const o=indexedDB.open('globe-radio');o.onsuccess=()=>{const q=o.result.transaction('kv').objectStore('kv').get('geo');q.onsuccess=()=>r(q.result.a.length+' stations, http: '+q.result.a.filter(s=>s.u.startsWith('http:')).length)}})"))
   assert len(got)==80 and not any(n.endswith('4') and n!='4' for n in got),'http station listed on https'
+  # A new version reloads the page, waits for a playing station, and never installs a page that isn't deployed yet
+  tmp=Path(tempfile.mkdtemp());shutil.copytree(ROOT/'dist',tmp/'d');d=tmp/'d';ver=re.search('name="version" content="(\\w+)"',(d/'index.html').read_text())[1]
+  def ship(new,page=True):
+    for f in ['sw.js']+(['index.html'] if page else []):q=(ROOT/'dist'/f).read_text().replace(ver,new);(d/f).write_text(q.replace('<h1>Globe Radio','<h1>Globe Radio '+new) if f!='sw.js' else q)
+  us=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory=str(d)));threading.Thread(target=us.serve_forever,daemon=True).start()
+  uc=br.new_context();z=uc.new_page();z.on('pageerror',lambda e:errs.append(str(e)));z.goto(f'http://localhost:{us.server_port}/');z.evaluate('navigator.serviceWorker.ready');z.wait_for_timeout(4500)
+  upd="navigator.serviceWorker.getRegistration().then(r=>r.update()).then(()=>1,()=>0)";h1=lambda:z.inner_text('h1');assert h1()=='Globe Radio'
+  ship('early00001',False);z.evaluate(upd);z.wait_for_timeout(4500);assert h1()=='Globe Radio' and z.evaluate('caches.keys()')!=[],'half-deployed version was installed'
+  ship('second0002');z.evaluate(upd);z.wait_for_timeout(5500);print('updated:',h1());assert h1()=='Globe Radio second0002'
+  us.shutdown();us.server_close();shutil.rmtree(tmp)
   # Installed: opens offline from the service worker
   srv=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory=str(ROOT/'dist')));threading.Thread(target=srv.serve_forever,daemon=True).start()
   c=br.new_context();o=c.new_page();o.on('pageerror',lambda e:errs.append(str(e)));o.goto(f'http://localhost:{srv.server_port}/')

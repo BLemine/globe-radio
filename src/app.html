@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Globe Radio</title>
+<meta name="version" content="__VERSION__">
 <meta name="description" content="Spin the globe and listen to live radio from anywhere.">
 <meta name="theme-color" content="#080f16">
 <meta name="mobile-web-app-capable" content="yes">
@@ -169,7 +170,7 @@ main{position:relative;inset:auto;margin:0 calc(-8px - var(--sr)) 0 calc(-8px - 
     <div><div class="pill" id="load"><i></i><span id="coords"></span><b aria-hidden="true">·</b><span id="onmap" role="status">Finding stations</span></div>
     <button id="lucky" aria-label="Take me anywhere" title="Play a random station (R)"><svg viewBox="0 0 24 24"><path d="M3 7h3c5 0 7 10 12 10h3M3 17h3c2 0 3.500-1.500 4.800-3.500M14 9.500C15.200 8 16.500 7 18 7h3M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"/></svg><span>Take me anywhere</span></button></div>
     <div class="stack">
-    <button class="ic" id="names" aria-label="Place names" title="Place names (T)">T</button>
+    <button class="ic" id="names" aria-label="Place names and borders" title="Place names and borders (T)">T</button>
     <button class="ic" id="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <button class="ic" id="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
     </div>
@@ -196,7 +197,7 @@ main{position:relative;inset:auto;margin:0 calc(-8px - var(--sr)) 0 calc(-8px - 
 <audio id="au" preload="none"></audio>
 <script>/*LIBS*/</script>
 <script>const LAND={lo:/*LAND110*/,hi:/*LAND50*/};</script>
-<script>const PLACES=/*LABELS*/;</script>
+<script>const PLACES=/*LABELS*/, BORDERS=/*BORDERS*/;</script>
 <script>
 {
 const $=i=>document.getElementById(i), rad=Math.PI/180;
@@ -265,6 +266,14 @@ const halo=(x,y,r,c,w)=>{cx.beginPath();cx.arc(x,y,r,0,7);cx.strokeStyle=c;cx.li
 const still0=document.createElement('canvas'); // the finished globe, reused while only the pulse moves
 function pulse(now){cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(still0,0,0);cx.setTransform(D,0,0,D,0,0);overlay(now,frameMath(),Math.min(4.2,1.1+zoom*.32))}
 
+/* ---------- Borders ---------- */
+// Each point is stored as a step from the last, in hundredths of a degree.
+const unpack=ls=>({type:'MultiLineString',coordinates:ls.map(l=>{let x=0,y=0;const o=[];for(let i=0;i<l.length;i+=2)o.push([(x+=l[i])/100,(y+=l[i+1])/100]);return o})});
+const borders={lo:BORDERS.lo.map(unpack),hi:BORDERS.hi.map(unpack)};
+function drawBorders(busy){const [solid,dashed]=borders[busy?'lo':'hi'];
+  cx.strokeStyle='rgba(176,202,226,.42)';cx.lineWidth=.9;cx.beginPath();path(solid);cx.stroke();
+  cx.setLineDash([4,4]);cx.beginPath();path(dashed);cx.stroke();cx.setLineDash([])}
+
 /* ---------- Place names ---------- */
 // A name shows once its place is wide enough on screen. Bigger places are laid out first and keep their spot.
 const FONT='Geist,system-ui,sans-serif';
@@ -315,6 +324,7 @@ function draw(now){
   const [sl,sd]=sun(), dark=[sl+180,-sd];
   for(const a of [90,81]){cx.beginPath(); path(d3.geoCircle().center(dark).radius(a).precision(3)()); cx.fillStyle='rgba(8,15,22,.36)'; cx.fill()}
   halo(CX,CY,r,'rgba(123,208,255,.24)',1.2);
+  if(names)drawBorders(busy);
   // stations
   const m=frameMath(), z=Math.min(4.2,1.1+zoom*.32), small=z<2.2;
   cx.beginPath();
@@ -426,43 +436,58 @@ function noise(on){ // soft static between stations
   try{if(on&&!ac){ac=new (window.AudioContext||webkitAudioContext)();const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
       const s=ac.createBufferSource(),f=ac.createBiquadFilter();s.buffer=b;s.loop=true;f.type='bandpass';f.frequency.value=1800;f.Q.value=.6;hiss=ac.createGain();hiss.gain.value=0;s.connect(f).connect(hiss).connect(ac.destination);s.start()}
     if(ac){if(on)ac.resume();hiss.gain.setTargetAtTime(on?.045*au.volume:0,ac.currentTime,on?.05:.25)}}catch{}}
-function silence(){clearTimeout(timer);if(hls){hls.destroy();hls=null}au.pause();au.removeAttribute('src');au.load()}
+function silence(){clearTimeout(timer);clearTimeout(retryT);if(hls){hls.destroy();hls=null}au.pause();au.removeAttribute('src');au.load()}
 let hlsLib;const getHls=()=>hlsLib||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.js';s.onload=()=>ok(window.Hls);s.onerror=()=>{hlsLib=null;no()};document.head.append(s)});
 let luckyLeft=0;
-async function play(s,go){
-  if(!s)return;const id=++run;silence();cur=s;state='tuning';if(s.x===undefined&&s.la!=null)setPoints([s]);
+// A station that has played once is worth waiting for: when it drops, keep trying until it returns or the listener stops it.
+const RETRIES=8, active=()=>state==='playing'||state==='tuning'||state==='retry';
+let conn=0,heard=false,tries=0,retryT,again=null,lost=null,lastT=0,stuck=0;
+function play(s,go){
+  if(!s)return;const id=++run;silence();cur=s;state='tuning';heard=false;tries=0;if(s.x===undefined&&s.la!=null)setPoints([s]);
   if(go!==false&&s.la!=null)flyTo(s.lo,s.la,Math.max(zoom,go==='far'?2.2:1));
   noise(true);showNow();mark();dialItems.some(d=>d.id===s.id)?needle(true):buildDial();dirty=true;
   // The stream itself needs no key; this only counts the play, as the directory asks.
   fetch(`${MIRRORS[mirror]}/json/url/${encodeURIComponent(s.id)}`).catch(()=>{});
-  const fail=()=>{if(id!==run)return;run++;silence();state='error';if(luckyLeft>0){luckyLeft--;return lucky(true)}noise(false);showNow();dirty=true};
+  connect(s,id)}
+async function connect(s,id){
+  if(id!==run)return;silence();const n=++conn,live=()=>id===run&&n===conn;
+  const give=()=>{run++;silence();noise(false);state='error';showNow();dirty=true};
+  const fail=lost=()=>{if(!live())return;conn++;silence();
+    if(!heard){if(luckyLeft>0){run++;luckyLeft--;return lucky(true)}return give()}
+    if(navigator.onLine&&++tries>RETRIES)return give();
+    state='retry';showNow();dirty=true;again=()=>{again=null;clearTimeout(retryT);connect(s,id)};
+    retryT=setTimeout(again,navigator.onLine?Math.min(15,2**(tries-1))*1000:15000)};
   timer=setTimeout(fail,15000);
-  au.onplaying=()=>{if(id!==run)return;clearTimeout(timer);state='playing';luckyLeft=0;noise(false);rec=[s,...rec.filter(r=>r.id!==s.id)].slice(0,50);store.set('rec',rec);showNow();dirty=true};
-  au.onwaiting=()=>{if(id===run&&state==='playing'){state='tuning';timer=setTimeout(fail,15000);showNow()}};
+  au.onplaying=()=>{if(!live())return;clearTimeout(timer);state='playing';tries=stuck=0;luckyLeft=0;noise(false);
+    if(!heard){heard=true;rec=[s,...rec.filter(r=>r.id!==s.id)].slice(0,50);store.set('rec',rec)}showNow();dirty=true};
+  au.onwaiting=()=>{if(live()&&state==='playing'){state='tuning';timer=setTimeout(fail,8000);showNow()}};
   au.onerror=au.onended=fail;
   // An https page may not load http audio, so ask for the secure version there.
   const url=location.protocol==='https:'?s.u.replace(/^http:/,'https:'):s.u;
   if(!/^https?:/i.test(url))return fail();
   try{
-    if((s.h||/\.m3u8/i.test(url))&&!au.canPlayType('application/vnd.apple.mpegurl')){const H=await getHls();if(id!==run)return;hls=new H();hls.on(H.Events.ERROR,(_,d)=>d.fatal&&fail());hls.loadSource(url);hls.attachMedia(au)}
+    if((s.h||/\.m3u8/i.test(url))&&!au.canPlayType('application/vnd.apple.mpegurl')){const H=await getHls();if(!live())return;hls=new H();hls.on(H.Events.ERROR,(_,d)=>d.fatal&&fail());hls.loadSource(url);hls.attachMedia(au)}
     else au.src=url;
     await au.play();
-  }catch(e){if(id!==run)return;if(e?.name==='NotAllowedError'){run++;silence();state='idle';noise(false);showNow()}else if(e?.name!=='AbortError')fail()}}
-function stop(){run++;silence();state='idle';noise(false);showNow();dirty=true}
-const toggle=()=>state==='playing'||state==='tuning'?stop():cur?play(cur,false):lucky();
-function lucky(again){const pool=geo.filter(shown);const s=pool.length?pool[Math.random()*pool.length|0]:list[Math.random()*list.length|0];if(!s)return;
-  if(again!==true)luckyLeft=5;if(pool.length){near=around(s);nearName=s.p;setTab('near')}play(s,'far')}
+  }catch(e){if(!live())return;if(e?.name==='NotAllowedError'){run++;silence();state='idle';noise(false);showNow()}else if(e?.name!=='AbortError')fail()}}
+// Switching from Wi-Fi to mobile data can freeze a stream without any error, so check that time still moves.
+setInterval(()=>{if(state!=='playing'){stuck=0;return}stuck=au.currentTime===lastT?stuck+1:0;lastT=au.currentTime;if(stuck>1){stuck=0;lost?.()}},4000);
+addEventListener('online',()=>again?.());
+function stop(){run++;again=null;silence();state='idle';noise(false);showNow();dirty=true;updateSoon()}
+const toggle=()=>active()?stop():cur?play(cur,false):lucky();
+function lucky(redo){const pool=geo.filter(shown);const s=pool.length?pool[Math.random()*pool.length|0]:list[Math.random()*list.length|0];if(!s)return;
+  if(redo!==true)luckyLeft=5;if(pool.length){near=around(s);nearName=s.p;setTab('near')}play(s,'far')}
 let artFor;
 function showNow(){
-  const s=cur;document.body.dataset.state=state;$('go').innerHTML=state==='playing'||state==='tuning'?STOP:PLAY;$('go').classList.toggle('busy',state==='tuning');$('go').setAttribute('aria-label',state==='playing'||state==='tuning'?'Stop':'Play');
+  const s=cur;document.body.dataset.state=state;$('go').innerHTML=active()?STOP:PLAY;$('go').classList.toggle('busy',active()&&state!=='playing');$('go').setAttribute('aria-label',active()?'Stop':'Play');
   $('love').innerHTML=HEART;$('love').setAttribute('aria-pressed',isFav(s));if(!s)return;
   $('name').textContent=$('name').title=s.n;const w=$('where');w.classList.toggle('bad',state==='error');
-  w.textContent=state==='error'?(!navigator.onLine?'You’re offline. Live radio needs a connection.':playable(s)?'This station isn’t answering. Try the next one.':'This station has no secure stream, so it can’t play here.'):(state==='tuning'?'Tuning in to ':'')+([s.p,state==='tuning'?'':s.l].filter(Boolean).join(' · ')||'station');
+  w.textContent=state==='error'?(!navigator.onLine?'You’re offline. Live radio needs a connection.':playable(s)?'This station isn’t answering. Try the next one.':'This station has no secure stream, so it can’t play here.'):state==='retry'?(navigator.onLine?'Reconnecting':'Connection lost. Waiting for internet'):(state==='tuning'?'Tuning in to ':'')+([s.p,state==='tuning'?'':s.l].filter(Boolean).join(' · ')||'station');
   const ok=/^https?:/i.test(s.w||'');$('site').hidden=!ok;if(ok)$('site').href=s.w;
   document.title=state==='playing'?s.n+' · Globe Radio':'Globe Radio';
   if(artFor!==s.id){artFor=s.id;const a=$('art');a.textContent=(s.n.match(/[\p{L}\p{N}]/u)||['•'])[0].toUpperCase();
     if(/^https?:/i.test(s.i||'')){const im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onload=()=>artFor===s.id&&a.replaceChildren(im);im.src=s.i}}
-  if('mediaSession'in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:s.n,artist:s.p,album:'Globe Radio'});navigator.mediaSession.playbackState=state==='playing'?'playing':'paused'}catch{}}
+  if('mediaSession'in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:s.n,artist:s.p,album:'Globe Radio'});navigator.mediaSession.playbackState=active()?'playing':'paused'}catch{}}
 if('mediaSession'in navigator)for(const [k,f] of [['play',()=>cur&&play(cur,false)],['pause',stop],['stop',stop],['nexttrack',()=>step(1)],['previoustrack',()=>step(-1)]])try{navigator.mediaSession.setActionHandler(k,f)}catch{}
 $('go').onclick=toggle;$('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);$('love').onclick=()=>toggleFav(cur);$('lucky').onclick=lucky;
 $('vol').oninput=e=>{au.volume=+e.target.value;store.set('vol',au.volume)};
@@ -479,6 +504,18 @@ let qT;$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>setTab('all'),350)
 $('sort').onchange=()=>setTab('all');
 $('country').onchange=()=>{dirty=true;setTab('all');const a=geo.filter(shown);if($('country').value&&a.length){const v=a.reduce((t,s)=>[t[0]+s.x,t[1]+s.y,t[2]+s.z],[0,0,0]);flyTo(Math.atan2(v[1],v[0])/rad,Math.atan2(v[2],Math.hypot(v[0],v[1]))/rad,2.6)}};
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)};
+
+/* ---------- Automatic updates ---------- */
+// A new version installs in the background. The page then reloads itself, but never while a station is on.
+let updated=false,updT;
+function updateSoon(){clearTimeout(updT);if(!updated)return;updT=setTimeout(()=>{
+  if(active()||document.activeElement===$('q')||moving)return updateSoon();
+  try{sessionStorage.setItem('lw-view',JSON.stringify([lon,lat,zoom]))}catch{}location.reload()},3000)}
+if('serviceWorker'in navigator&&/^http/.test(location.protocol)){
+  const sw=navigator.serviceWorker,first=!sw.controller;let seen=first;
+  sw.addEventListener('controllerchange',()=>{if(seen){seen=false;return}updated=true;updateSoon()});
+  sw.register('sw.js',{updateViaCache:'none'}).then(r=>{const check=()=>r.update().catch(()=>{});
+    setInterval(check,36e5);document.addEventListener('visibilitychange',()=>document.hidden||check())}).catch(()=>{})}
 
 /* ---------- Loading ---------- */
 async function loadMeta(){
@@ -503,9 +540,10 @@ async function loadGeo(){
   if(done&&geo.length){done1();idb('readwrite',s=>s.put({t:Date.now(),a:geo},'geo'))}
   else done1()}
 if(matchMedia('(pointer:coarse)').matches){$('name').textContent='Tap a dot to listen';$('where').textContent='or tap shuffle for a random station'}
+// After an automatic update, come back to the same view.
+try{const v=JSON.parse(sessionStorage.getItem('lw-view'));if(v){[lon,lat,zoom]=v;touched=true;sessionStorage.removeItem('lw-view')}}catch{}
 setNames(names);showNow();$('go').innerHTML=PLAY;setTab('all');loadMeta();loadGeo();
 addEventListener('online',()=>{if(listErr&&tab==='all')search();loadMeta();loadGeo()});
-if('serviceWorker'in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
