@@ -43,6 +43,10 @@ with sync_playwright() as p:
   t=pg.evaluate("()=>new Promise(r=>{let n=0,t=performance.now();const f=()=>++n<40?requestAnimationFrame(f):r((performance.now()-t)/40);f()})");print('ms/frame',t)
   pg.reload();pg.wait_for_timeout(1500);print('cached load hidden',pg.is_hidden('#load'))
   m=br.new_page(viewport=dict(width=390,height=844));m.on('pageerror',lambda e:errs.append(str(e)));m.route('**/*',h);m.goto(PAGE);m.wait_for_timeout(4000);m.click('#list li:nth-child(1) .row');m.wait_for_timeout(1500);print('mobile overflow',m.evaluate('document.documentElement.scrollWidth'))
+  # Place names: on by default, L hides them, and the choice is remembered
+  pg.click('h1');shot=lambda:(pg.wait_for_timeout(700),pg.evaluate("document.getElementById('globe').toDataURL().length"))[1]
+  on=lambda:pg.get_attribute('#names','aria-pressed');assert on()=='true';a=shot();pg.keyboard.press('l');b_=shot();print('names on/off',a,b_);assert on()=='false' and a>b_
+  pg.reload();pg.wait_for_timeout(500);assert on()=='false';pg.keyboard.press('l');assert on()=='true'
   # Hosted over https: http-only stations are hidden. From disk they are listed.
   names="[...document.querySelectorAll('#list .row b')].map(b=>b.textContent)"
   pg.wait_for_timeout(500);assert any(n.endswith(' 4') for n in pg.evaluate(names)),'http station missing from disk version'

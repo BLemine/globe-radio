@@ -11,6 +11,7 @@ Globe Radio is a world radio explorer in one HTML page. It has no backend, accou
 ## Features
 
 - Globe with a dot for every station that has coordinates, and live day and night shading
+- Country names, with states and regions as you zoom in
 - Search across the whole directory by name, country and genre
 - Tuning dial for moving through nearby stations
 - Random station button that skips dead streams
@@ -23,6 +24,7 @@ Globe Radio is a world radio explorer in one HTML page. It has no backend, accou
 | `←` `→` | Previous or next station |
 | `R` | Random station |
 | `F` | Save station |
+| `L` | Show or hide place names |
 | `/` | Search |
 
 ## Run it
@@ -41,6 +43,7 @@ Open `dist/index.html` in a browser. It works straight from disk.
 | Path | What it is |
 | --- | --- |
 | `src/app.html` | The whole app: markup, styles and script |
+| `src/labels.json` | Place names and positions, made by `tools/make_labels.py` |
 | `public/` | App manifest, icons and service worker |
 | `build.js` | Packs everything into `dist/` |
 | `test/smoke.py` | Browser test against simulated stations |
@@ -60,13 +63,16 @@ Any static host can serve `dist/`. For GitHub Pages, set **Settings > Pages > So
 ## Known limits
 
 - Browsers block plain HTTP audio on HTTPS sites, so the hosted version hides stations that only stream over HTTP. Opening `dist/index.html` from disk shows them all.
+- Place names cover UN members, UN observers and uncontested dependencies. Territories with a sovereignty dispute are left unlabelled, though their stations still appear. The rules are at the top of `tools/make_labels.py`.
+- Region names come from Natural Earth 5.1.2, so recent administrative changes may be missing. Kenya and Ivory Coast have none because their entries are marked as expired.
 - Some listed streams are dead or blocked in certain countries.
 - The first visit downloads the station map, which is then cached for 24 hours.
 
 ## Credits
 
 - [Radio Browser](https://www.radio-browser.info): station directory
-- [D3](https://d3js.org), [TopoJSON](https://github.com/topojson/topojson-client) and [World Atlas](https://github.com/topojson/world-atlas): map drawing and land shapes from Natural Earth
+- [D3](https://d3js.org), [TopoJSON](https://github.com/topojson/topojson-client) and [World Atlas](https://github.com/topojson/world-atlas): map drawing
+- [Natural Earth](https://www.naturalearthdata.com): land shapes and place names (public domain)
 - [hls.js](https://github.com/video-dev/hls.js): HLS playback, loaded from jsDelivr when a station needs it
 
 Broadcasts belong to their stations. Globe Radio links to their public streams and doesn't host or record them.

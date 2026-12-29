@@ -6,6 +6,7 @@ const parts = {
   '/*LIBS*/': ['d3-array/dist/d3-array.min.js', 'd3-geo/dist/d3-geo.min.js', 'topojson-client/dist/topojson-client.min.js'].map(mod).join('\n'),
   '/*LAND110*/': mod('world-atlas/land-110m.json'),
   '/*LAND50*/': mod('world-atlas/land-50m.json'),
+  '/*LABELS*/': fs.readFileSync(path.join(__dirname, 'src/labels.json'), 'utf8').trim(),
 };
 let html = fs.readFileSync(path.join(__dirname, 'src/app.html'), 'utf8');
 for (const [mark, text] of Object.entries(parts)) {

@@ -61,6 +61,7 @@ canvas.pick{cursor:pointer}canvas.drag{cursor:grabbing}
 #tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--deep);padding:6px 11px;border-radius:8px;font-size:14px;max-width:250px;transform:translate(-50%,calc(-100% - 14px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tools{position:absolute;right:16px;top:16px;display:grid;gap:8px;justify-items:end}
 .tools .ic{background:var(--deep);color:var(--ink)}
+#names[aria-pressed=true]{background:var(--ink);color:var(--deep)}#names[aria-pressed=true] svg{fill:none}
 #lucky{background:var(--hot);color:#2b0a03;font-weight:700;height:44px;border-radius:22px;padding:0 18px;display:flex;gap:8px;align-items:center}
 #lucky:hover{background:#ff7359}
 #load{position:absolute;left:20px;top:20px;font-size:14px;color:var(--soft);width:190px}
@@ -129,6 +130,7 @@ footer{padding-bottom:env(safe-area-inset-bottom)}.play{margin-inline:env(safe-a
   <div id="load"><span>Finding stations</span><i></i></div>
   <div class="tools">
     <button id="lucky" aria-label="Take me anywhere" title="Play a random station (R)"><svg viewBox="0 0 24 24"><path d="M3 7h3c5 0 7 10 12 10h3M3 17h3c2 0 3.500-1.500 4.800-3.500M14 9.500C15.200 8 16.500 7 18 7h3M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"/></svg><span>Take me anywhere</span></button>
+    <button class="ic" id="names" aria-label="Place names" title="Place names (L)"><svg viewBox="0 0 24 24"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg></button>
     <button class="ic" id="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <button class="ic" id="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
   </div>
@@ -154,6 +156,7 @@ footer{padding-bottom:env(safe-area-inset-bottom)}.play{margin-inline:env(safe-a
 <audio id="au" preload="none"></audio>
 <script>/*LIBS*/</script>
 <script>const LAND={lo:/*LAND110*/,hi:/*LAND50*/};</script>
+<script>const PLACES=/*LABELS*/;</script>
 <script>
 {
 const $=i=>document.getElementById(i), rad=Math.PI/180;
@@ -218,6 +221,40 @@ const halo=(x,y,r,c,w)=>{cx.beginPath();cx.arc(x,y,r,0,7);cx.strokeStyle=c;cx.li
 
 const still0=document.createElement('canvas'); // the finished globe, reused while only the pulse moves
 function pulse(now){cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(still0,0,0);cx.setTransform(D,0,0,D,0,0);overlay(now,frameMath(),Math.min(4.2,1.1+zoom*.32))}
+
+/* ---------- Place names ---------- */
+// A name shows once its place is wide enough on screen. Bigger places are laid out first and keep their spot.
+const FONT='"Red Hat Display",system-ui,sans-serif';
+const label=(n,lo,la,km,region)=>({n,la,lo,km,region,a:0,w:0});
+const places=[...PLACES.countries.map(([c,n,lo,la,km])=>label(land(c,n),lo,la,km)),...PLACES.regions.map(([n,lo,la,km])=>label(n,lo,la,km,true))];
+setPoints(places);
+let names=store.get('names',true),lastNames=0;
+document.fonts?.ready.then(()=>{for(const p of places)p.w=0;dirty=true});
+function drawNames(now,m){
+  const dt=Math.min(100,now-lastNames)/220,taken=[];lastNames=now;let fading=false;
+  if(cur&&cur.x!==undefined){const p=xy(cur,m);if(p)taken.push([p[0]-16,p[1]-16,p[0]+16,p[1]+16])}
+  cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';
+  for(const p of places){
+    const px=p.km/6371*m.r; let on=false,at=null;
+    if(names||p.a){
+      const need=p.region?(zoom<2?1/0:64):zoom>9?0:30; // from close up, even the smallest country is named
+      if(p.a||px>need)at=xy(p,m);
+      if(at&&names&&px>need&&p.x*m.ca*m.cb+p.y*m.sa*m.cb+p.z*m.sb>.3&&at[0]>-60&&at[1]>-20&&at[0]<W+60&&at[1]<H+20){
+        const f=p.region?13:Math.min(20,13+px/70);
+        if(!p.w||p.f!==(f|0)){p.f=f|0;cx.font=`${p.region?500:700} ${p.f}px ${FONT}`;p.w=cx.measureText(p.n).width}
+        const b=[at[0]-p.w/2-7,at[1]-p.f/2-5,at[0]+p.w/2+7,at[1]+p.f/2+5];
+        if(!taken.some(t=>b[0]<t[2]&&b[2]>t[0]&&b[1]<t[3]&&b[3]>t[1])){on=true;taken.push(b)}}}
+    const goal=on?1:0;
+    if(p.a!==goal){p.a=still||!at?goal:goal?Math.min(1,p.a+dt):Math.max(0,p.a-dt);if(p.a!==goal)fading=true}
+    if(!p.a||!at)continue;
+    cx.font=`${p.region?500:700} ${p.f}px ${FONT}`;cx.globalAlpha=p.a*(p.region?.88:1);
+    cx.strokeStyle='rgba(4,34,40,.72)';cx.lineWidth=p.region?3:3.5;cx.strokeText(p.n,at[0],at[1]);
+    cx.fillStyle=p.region?'#d9efe9':'#fff';cx.fillText(p.n,at[0],at[1]);
+  }
+  cx.globalAlpha=1;if(fading)dirty=true}
+function setNames(v){names=v;store.set('names',v);$('names').setAttribute('aria-pressed',v);dirty=true}
+$('names').onclick=()=>setNames(!names);
+
 function draw(now){
   const r=R(), busy=moving||fly||Math.abs(vx)+Math.abs(vy)>.01||!touched;
   cx.setTransform(D,0,0,D,0,0); cx.clearRect(0,0,W,H);
@@ -238,6 +275,7 @@ function draw(now){
   for(const s of geo){ if(!shown(s)) continue; const p=xy(s,m); if(!p||p[0]<0||p[1]<0||p[0]>W||p[1]>H) continue;
     if(small) cx.rect(p[0]-z,p[1]-z,z*2,z*2); else{cx.moveTo(p[0]+z,p[1]);cx.arc(p[0],p[1],z,0,7)} }
   cx.fillStyle='#ff5b3d'; cx.fill();
+  drawNames(now,m);
   still0.width=cv.width;still0.height=cv.height;still0.getContext('2d').drawImage(cv,0,0);overlay(now,m,z);
 }
 function overlay(now,m,z){
@@ -247,7 +285,7 @@ function overlay(now,m,z){
     cx.beginPath();cx.arc(p[0],p[1],8,0,7);cx.fillStyle='#fff';cx.fill();cx.beginPath();cx.arc(p[0],p[1],4.5,0,7);cx.fillStyle='#e03c1d';cx.fill()}}
 }
 const wrap=a=>((a+540)%360+360)%360-180, clampLat=a=>Math.max(-85,Math.min(85,a));
-function flyTo(lo,la,z=zoom){touched=true;vx=vy=0;
+function flyTo(lo,la,z=zoom){touched=true;vx=vy=0;hover=null;$('tip').hidden=true;
   if(still){lon=lo;lat=clampLat(la);zoom=z;dirty=true;return}
   fly={t:performance.now(),lo:lon,dl:wrap(lo-lon),la:lat,db:clampLat(la)-lat,z:zoom,dz:z/zoom}}
 let last=0;
@@ -382,7 +420,7 @@ $('vol').oninput=e=>{au.volume=+e.target.value;store.set('vol',au.volume)};
 $('copy').onclick=async()=>{if(!cur)return;const w=$('where');try{await navigator.clipboard.writeText(cur.u);w.textContent='Stream link copied'}catch{w.textContent=cur.u}setTimeout(showNow,2500)};
 let sleepT;$('sleep').onchange=e=>{clearTimeout(sleepT);if(+e.target.value)sleepT=setTimeout(()=>{stop();$('sleep').value='0'},e.target.value*6e4)};
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase();
-  if(k===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}else if(k==='arrowright')step(1);else if(k==='arrowleft')step(-1);else if(k==='r')lucky();else if(k==='f')toggleFav(cur);else if(k==='/'){e.preventDefault();$('q').focus()}});
+  if(k===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}else if(k==='arrowright')step(1);else if(k==='arrowleft')step(-1);else if(k==='r')lucky();else if(k==='f')toggleFav(cur);else if(k==='l')setNames(!names);else if(k==='/'){e.preventDefault();$('q').focus()}});
 
 /* ---------- Filters ---------- */
 const GENRES=['','news','jazz','classical','pop','rock','electronic','folk','hip hop','reggae','latin','arabic','talk','sports','ambient','80s'];
@@ -415,7 +453,7 @@ async function loadGeo(){
   loading=false;
   if(done&&geo.length){box.hidden=true;idb('readwrite',s=>s.put({t:Date.now(),a:geo},'geo'))}
   else if(old||!geo.length)box.hidden=true;else txt.textContent=`${geo.length.toLocaleString('en')} stations loaded, the rest didn’t arrive`}
-showNow();$('go').innerHTML=PLAY;setTab('all');loadMeta();loadGeo();
+setNames(names);showNow();$('go').innerHTML=PLAY;setTab('all');loadMeta();loadGeo();
 addEventListener('online',()=>{if(listErr&&tab==='all')search();loadMeta();loadGeo()});
 if('serviceWorker'in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
