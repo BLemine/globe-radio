@@ -36,12 +36,12 @@ with sync_playwright() as p:
   print(T('count'),'|',pg.locator('#list li').count(),'countries',pg.locator('#country option').count(),'xss',pg.evaluate('window.XSS'))
   pg.click('#list li:nth-child(1) .row');pg.wait_for_timeout(1800);print('play:',T('name'),'|',T('where'),'|',pg.get_attribute('#go','aria-label'));assert T('where').startswith('Berlin')
   pg.click('#next');pg.click('#next');pg.wait_for_timeout(200);pg.click('#next');pg.wait_for_timeout(1500);print('dead:',T('name'),'|',T('where'));assert 'answering' in T('where')
-  pg.mouse.click(872,330);pg.wait_for_timeout(2000);print('globe:',T('name'),'|',T('where'),'|',pg.inner_text('#list li:first-child'))
+  pg.mouse.click(*pg.evaluate("(()=>{const a=document.querySelector('aside').getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect();return[(a.right+innerWidth)/2,f.top/2]})()"));pg.wait_for_timeout(2000);print('globe:',T('name'),'|',T('where'),'|',pg.inner_text('#list li:first-child'))
   pg.click('#love');pg.click('[data-t=fav]');print('fav',pg.locator('#list li .row').count())
   pg.keyboard.press('r');pg.wait_for_timeout(2500);print('lucky:',T('name'),'|',T('where'))
   pg.select_option('#country','JP');pg.fill('#q','tokyo');pg.wait_for_timeout(2200);print('search:',pg.inner_text('#list li:first-child'));assert 'Tokyo' in pg.inner_text('#list li:first-child')
   t=pg.evaluate("()=>new Promise(r=>{let n=0,t=performance.now();const f=()=>++n<40?requestAnimationFrame(f):r((performance.now()-t)/40);f()})");print('ms/frame',t)
-  pg.reload();pg.wait_for_timeout(1500);print('cached load hidden',pg.is_hidden('#load'))
+  pg.reload();pg.wait_for_timeout(1500);print('cached map',pg.inner_text('#onmap'));assert 'on the globe' in pg.inner_text('#onmap')
   m=br.new_page(viewport=dict(width=390,height=844));m.on('pageerror',lambda e:errs.append(str(e)));m.route('**/*',h);m.goto(PAGE);m.wait_for_timeout(4000);m.click('#list li:nth-child(1) .row');m.wait_for_timeout(1500);print('mobile overflow',m.evaluate('document.documentElement.scrollWidth'))
   # Place names: on by default, L hides them, and the choice is remembered
   pg.click('h1');shot=lambda:(pg.wait_for_timeout(700),pg.evaluate("document.getElementById('globe').toDataURL().length"))[1]
@@ -52,7 +52,7 @@ with sync_playwright() as p:
   assert k.inner_text('#name').startswith('Tap')
   k.evaluate("document.querySelector('aside').scrollTop=400");k.wait_for_timeout(200)
   q=k.evaluate("(()=>{const a=document.querySelector('aside').getBoundingClientRect(),n=document.getElementById('tabs').getBoundingClientRect();return[Math.round(n.top-a.top),[...document.querySelectorAll('#list li')].filter(l=>{const r=l.getBoundingClientRect();return r.top>=n.bottom-1&&r.bottom<=a.bottom+1}).length,[...document.querySelectorAll('[rel=apple-touch-startup-image]')].filter(l=>matchMedia(l.media).matches).map(l=>l.getAttribute('href'))]})()");print('phone: tabs at',q[0],'rows',q[1],q[2])
-  assert q[0]==0 and q[1]>=4 and q[2]==['splash-393-852-3.png']
+  assert q[0]<=1 and q[1]>=4 and q[2]==['splash-393-852-3.png']
   # Hosted over https: http-only stations are hidden. From disk they are listed.
   names="[...document.querySelectorAll('#list .row b')].map(b=>b.textContent)"
   pg.wait_for_timeout(500);assert any(n.endswith(' 4') for n in pg.evaluate(names)),'http station missing from disk version'

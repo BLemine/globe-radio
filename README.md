@@ -24,7 +24,7 @@ Globe Radio is a world radio explorer in one HTML page. It has no backend, accou
 | `←` `→` | Previous or next station |
 | `R` | Random station |
 | `F` | Save station |
-| `L` | Show or hide place names |
+| `T` | Show or hide place names |
 | `/` | Search |
 
 ## Run it
@@ -46,6 +46,7 @@ Open `dist/index.html` in a browser. It works straight from disk.
 | `src/labels.json` | Place names and positions, made by `tools/make_labels.py` |
 | `public/` | App manifest, icons and service worker |
 | `build.js` | Packs everything into `dist/` |
+| `tools/make_icons.py` | Draws the app icons in `public/` |
 | `tools/make_splash.py` | Draws the iPhone launch screens in `public/` |
 | `test/smoke.py` | Browser test against simulated stations |
 
