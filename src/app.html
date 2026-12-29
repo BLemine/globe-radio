@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<!--SPLASH-->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2312686d'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ff5b3d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Text:wght@400;500;700&display=swap">
 <style>
@@ -64,7 +65,7 @@ canvas.pick{cursor:pointer}canvas.drag{cursor:grabbing}
 #names[aria-pressed=true]{background:var(--ink);color:var(--deep)}#names[aria-pressed=true] svg{fill:none}
 #lucky{background:var(--hot);color:#2b0a03;font-weight:700;height:44px;border-radius:22px;padding:0 18px;display:flex;gap:8px;align-items:center}
 #lucky:hover{background:#ff7359}
-#load{position:absolute;left:20px;top:20px;font-size:14px;color:var(--soft);width:190px}
+#load{position:absolute;left:14px;top:14px;font-size:14px;color:var(--ink);width:190px;background:var(--deep);padding:8px 12px 10px;border-radius:10px}
 #load i{display:block;height:3px;background:var(--line);margin-top:6px;border-radius:2px;overflow:hidden}
 #load i::after{content:"";display:block;height:100%;width:var(--p,0%);background:var(--ink)}
 
@@ -106,6 +107,10 @@ aside{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left
 main{--t:env(safe-area-inset-top,0px)}.tools{margin-top:var(--t);margin-right:env(safe-area-inset-right)}#load{margin-top:var(--t)}
 footer{padding-bottom:env(safe-area-inset-bottom)}.play{margin-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
 @media(max-width:760px){aside{padding-top:0}}
+/* Small screens: search and filters scroll away with the list, and the tabs stay */
+@media(max-width:760px),(max-height:560px){
+aside{display:block;overflow-y:auto;overscroll-behavior:contain;position:relative;scrollbar-width:none}
+#list{overflow:visible}nav{position:sticky;top:0;background:var(--deep);z-index:1}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -325,8 +330,11 @@ $('zin').onclick=()=>flyTo(lon,lat,Math.min(60,zoom*1.8));$('zout').onclick=()=>
 /* ---------- Lists ---------- */
 function around(s){return geo.filter(shown).map(g=>[g,Math.round((1-(g.x*s.x+g.y*s.y+g.z*s.z))*1e7)]).sort((a,b)=>a[1]-b[1]||b[0].k-a[0].k).slice(0,60).map(a=>a[0])}
 function openNear(s){near=around(s);nearName=s.p;setTab('near');play(near[0]?.la===s.la&&near[0]?.lo===s.lo?near[0]:s)}
+// On small screens the whole panel scrolls, not just the list.
+const panel=document.querySelector('aside'),scroller=()=>getComputedStyle(panel).overflowY==='auto'?panel:$('list');
+function toTop(){const b=scroller();b.scrollTop=b===panel?Math.min(b.scrollTop,$('list').offsetTop-$('tabs').offsetHeight):0}
 function setTab(t){tab=t;for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.t===t);
-  if(t==='all')return search();req++;more=false;list=t==='near'?near:t==='fav'?fav:rec;render();$('list').scrollTop=0}
+  if(t==='all')return search();req++;more=false;list=t==='near'?near:t==='fav'?fav:rec;render();toTop()}
 async function search(next){
   const id=++req;listErr=false;page=next?page+1:0;
   if(!next){list=[];$('list').innerHTML='<li class="note">Searching</li>'}
@@ -353,7 +361,7 @@ $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   else if(b.dataset.f)toggleFav(list[b.dataset.f]);
   else play(list[b.dataset.i],true)};
 function toggleFav(s){if(!s)return;fav=isFav(s)?fav.filter(f=>f.id!==s.id):[s,...fav];store.set('fav',fav);
-  const top=$('list').scrollTop;if(tab==='fav')list=fav;render();$('list').scrollTop=top;showNow()}
+  const box=scroller(),top=box.scrollTop;if(tab==='fav')list=fav;render();box.scrollTop=top;showNow()}
 
 /* ---------- Tuning dial: the current list, laid on a scale ---------- */
 let dialItems=[],userDial=false,dialT;
@@ -453,6 +461,7 @@ async function loadGeo(){
   loading=false;
   if(done&&geo.length){box.hidden=true;idb('readwrite',s=>s.put({t:Date.now(),a:geo},'geo'))}
   else if(old||!geo.length)box.hidden=true;else txt.textContent=`${geo.length.toLocaleString('en')} stations loaded, the rest didn’t arrive`}
+if(matchMedia('(pointer:coarse)').matches){$('name').textContent='Tap a dot to listen';$('where').textContent='or tap shuffle for a random station'}
 setNames(names);showNow();$('go').innerHTML=PLAY;setTab('all');loadMeta();loadGeo();
 addEventListener('online',()=>{if(listErr&&tab==='all')search();loadMeta();loadGeo()});
 if('serviceWorker'in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});

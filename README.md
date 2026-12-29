@@ -46,6 +46,7 @@ Open `dist/index.html` in a browser. It works straight from disk.
 | `src/labels.json` | Place names and positions, made by `tools/make_labels.py` |
 | `public/` | App manifest, icons and service worker |
 | `build.js` | Packs everything into `dist/` |
+| `tools/make_splash.py` | Draws the iPhone launch screens in `public/` |
 | `test/smoke.py` | Browser test against simulated stations |
 
 To run the test:

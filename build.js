@@ -8,6 +8,11 @@ const parts = {
   '/*LAND50*/': mod('world-atlas/land-50m.json'),
   '/*LABELS*/': fs.readFileSync(path.join(__dirname, 'src/labels.json'), 'utf8').trim(),
 };
+// iOS picks a launch screen by exact screen size, so each public/splash-W-H-RATIO.png gets its own tag.
+parts['<!--SPLASH-->'] = fs.readdirSync(path.join(__dirname, 'public')).filter(f => f.startsWith('splash-')).map(f => {
+  const [, w, h, r] = f.match(/^splash-(\d+)-(\d+)-(\d)\.png$/);
+  return `<link rel="apple-touch-startup-image" href="${f}" media="(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait)">`;
+}).join('\n');
 let html = fs.readFileSync(path.join(__dirname, 'src/app.html'), 'utf8');
 for (const [mark, text] of Object.entries(parts)) {
   if (!html.includes(mark)) throw Error(`src/app.html is missing ${mark}`);

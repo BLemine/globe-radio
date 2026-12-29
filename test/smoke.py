@@ -47,6 +47,12 @@ with sync_playwright() as p:
   pg.click('h1');shot=lambda:(pg.wait_for_timeout(700),pg.evaluate("document.getElementById('globe').toDataURL().length"))[1]
   on=lambda:pg.get_attribute('#names','aria-pressed');assert on()=='true';a=shot();pg.keyboard.press('l');b_=shot();print('names on/off',a,b_);assert on()=='false' and a>b_
   pg.reload();pg.wait_for_timeout(500);assert on()=='false';pg.keyboard.press('l');assert on()=='true'
+  # Phone: enough list rows, tabs stay put while scrolling, one launch screen matches
+  mc=br.new_context(viewport=dict(width=393,height=852),device_scale_factor=3,is_mobile=True,has_touch=True);k=mc.new_page();k.on('pageerror',lambda e:errs.append(str(e)));k.route('**/*',h);k.goto(PAGE);k.wait_for_timeout(3500)
+  assert k.inner_text('#name').startswith('Tap')
+  k.evaluate("document.querySelector('aside').scrollTop=400");k.wait_for_timeout(200)
+  q=k.evaluate("(()=>{const a=document.querySelector('aside').getBoundingClientRect(),n=document.getElementById('tabs').getBoundingClientRect();return[Math.round(n.top-a.top),[...document.querySelectorAll('#list li')].filter(l=>{const r=l.getBoundingClientRect();return r.top>=n.bottom-1&&r.bottom<=a.bottom+1}).length,[...document.querySelectorAll('[rel=apple-touch-startup-image]')].filter(l=>matchMedia(l.media).matches).map(l=>l.getAttribute('href'))]})()");print('phone: tabs at',q[0],'rows',q[1],q[2])
+  assert q[0]==0 and q[1]>=4 and q[2]==['splash-393-852-3.png']
   # Hosted over https: http-only stations are hidden. From disk they are listed.
   names="[...document.querySelectorAll('#list .row b')].map(b=>b.textContent)"
   pg.wait_for_timeout(500);assert any(n.endswith(' 4') for n in pg.evaluate(names)),'http station missing from disk version'
