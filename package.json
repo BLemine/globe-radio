@@ -2,7 +2,7 @@
   "name": "globe-radio",
   "version": "1.0.0",
   "private": true,
-  "description": "Longwave: spin the globe and listen to live radio from anywhere",
+  "description": "Globe Radio: spin the globe and listen to live radio from anywhere",
   "license": "MIT",
   "scripts": {
     "build": "node build.js",

@@ -1,12 +1,12 @@
-# Longwave
+# Globe Radio
 
 Spin the globe, click a dot, hear what's on air there.
 
-![Longwave with the globe, station list and tuning dial](docs/screenshot.png)
+![The globe, station list and tuning dial](docs/screenshot.png)
 
 <sub>Screenshot uses generated test stations.</sub>
 
-Longwave is a world radio explorer in one HTML page. It has no backend, account or API key. Stations come live from the community-run [Radio Browser](https://www.radio-browser.info) directory.
+Globe Radio is a world radio explorer in one HTML page. It has no backend, account or API key. Stations come live from the community-run [Radio Browser](https://www.radio-browser.info) directory.
 
 ## Features
 
@@ -67,7 +67,7 @@ Any static host can serve `dist/`. For GitHub Pages, set **Settings > Pages > So
 - [D3](https://d3js.org), [TopoJSON](https://github.com/topojson/topojson-client) and [World Atlas](https://github.com/topojson/world-atlas): map drawing and land shapes from Natural Earth
 - [hls.js](https://github.com/video-dev/hls.js): HLS playback, loaded from jsDelivr when a station needs it
 
-Broadcasts belong to their stations. Longwave links to their public streams and doesn't host or record them.
+Broadcasts belong to their stations. Globe Radio links to their public streams and doesn't host or record them.
 
 ## License
 
