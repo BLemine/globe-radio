@@ -126,22 +126,32 @@ background:linear-gradient(var(--soft),var(--soft)) 50% 0/1px 13px no-repeat,rep
 #vol::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--coral);border:2px solid var(--ink)}
 #vol::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--coral);border:2px solid var(--ink)}
 @media(max-width:1100px){#coords,#coords+b,#vol{display:none}body{grid-template-columns:320px minmax(0,1fr)}}
-/* Small screens: search and filters scroll away with the list, and the tabs stay */
-@media(max-width:760px),(max-height:620px){
+#grab,#filt{display:none}
+/* Short, wide screens: search and filters scroll away with the list, and the tabs stay */
+@media(max-height:620px) and (min-width:761px){
 aside{display:block;overflow-y:auto;overscroll-behavior:contain;position:relative;scrollbar-width:none}
 #list{overflow:visible}nav{position:sticky;top:0;background:var(--low);z-index:1;padding-top:12px}}
 @media(max-height:620px) and (min-width:761px){body{--m:8px;gap:8px}.dial{height:32px}#dial button{height:32px;padding-top:14px}.play{padding-block:6px}}
-/* Phones: globe on top, station sheet below, player docked. Bigger touch targets, no blur. */
+/* Phones: the globe leads. Filters open on demand, and the station sheet pulls up over the globe. */
 @media(max-width:760px){
-body{gap:8px;padding:0 calc(8px + var(--sr)) calc(8px + var(--sb)) calc(8px + var(--sl));grid-template:minmax(0,44fr) minmax(0,56fr) auto/minmax(0,1fr)}
+body{gap:8px;padding:0 calc(8px + var(--sr)) max(8px,var(--sb) - 6px) calc(8px + var(--sl));grid-template:minmax(0,1fr) max(236px,33%) auto/minmax(0,1fr)}
 main{grid-row:1}aside{grid-row:2}footer{grid-row:3}
-main{position:relative;inset:auto;margin:0 calc(-8px - var(--sr)) 0 calc(-8px - var(--sl));background:radial-gradient(circle at 50% 48%,#14222e 0,#0d1720 45%,var(--void) 85%)}
-.brand{display:none}.top{padding:12px 12px 8px}.chips{padding-inline:12px}nav{padding-inline:12px}
+main{position:relative;inset:auto;padding-top:var(--st);margin:0 calc(-8px - var(--sr)) 0 calc(-8px - var(--sl));background:radial-gradient(circle at 50% 48%,#14222e 0,#0d1720 45%,var(--void) 85%)}
+aside{background:var(--low);margin-top:0;transition:margin-top .26s cubic-bezier(.2,0,0,1)}
+.filters aside{margin-top:-96px}.tall aside{margin-top:calc(var(--st) - var(--mh,0px))}
+#grab{display:grid;place-items:center;width:100%;height:24px;flex:none;touch-action:none}
+#grab::before{content:"";width:40px;height:5px;border-radius:3px;background:var(--faint)}
+.find{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px}
+#filt{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--high);border:1px solid var(--line);position:relative}
+#filt[aria-expanded=true]{background:var(--ink);color:#0d141c}
+#filt.set::after{content:"";position:absolute;right:1px;top:1px;width:11px;height:11px;border-radius:50%;background:var(--coral);border:2px solid var(--low)}
+body:not(.filters) .two,body:not(.filters) .chips{display:none}
+.brand{display:none}.top{padding:0 12px 8px}.chips{padding-inline:12px}nav{padding:0 12px 8px}
 .field{height:44px;border-radius:22px}.field svg{top:12px}#q{font-size:16px}select{height:44px;font-size:16px}
 .chips button{height:36px;border-radius:18px;padding:0 14px;font-size:14px}nav button{height:36px;border-radius:18px;font-size:14px}nav>div{border-radius:23px}
 #list{padding-inline:8px}.txt b{font-size:15px}.txt span{font-size:13px}.ic{width:44px;height:44px}
 .hud{right:calc(12px + var(--sr));top:calc(12px + var(--st));gap:8px;width:calc(100% - 24px - var(--sl) - var(--sr));pointer-events:none}.hud>*>*{pointer-events:auto}
-.hud>div:first-child{width:100%;justify-content:flex-end}.pill{height:32px;padding:0 12px;margin-right:auto;pointer-events:none!important}.pill:not(.busy){display:none}
+.hud>div:first-child{width:100%;height:46px;justify-content:flex-end}.stack{position:absolute;left:0;top:0}.pill{height:32px;padding:0 12px;position:absolute;left:50%;translate:-50%;pointer-events:none!important}.pill:not(.busy){display:none}
 #zin,#zout,#lucky span{display:none}#lucky{padding:0 13px;height:46px;border-radius:23px}.stack{padding:0;border:0;background:none}#names{width:46px;height:46px}#names[aria-pressed=false]{background:var(--low);border:1px solid var(--line)}
 .play{grid-template-columns:minmax(0,1fr) auto auto;padding:8px 12px;gap:8px}
 .end #sleep,.end #site,.end #copy,#art,#prev,#next{display:none}.end{grid-column:2;grid-row:1}.mid{grid-column:3;grid-row:1}}
@@ -150,10 +160,12 @@ main{position:relative;inset:auto;margin:0 calc(-8px - var(--sr)) 0 calc(-8px - 
 </head>
 <body>
 <aside aria-label="Stations">
+  <button id="grab" aria-label="Show more stations" aria-expanded="false"></button>
   <div class="brand"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9S9 6 12 3z"/></svg></span><hgroup><h1>Globe Radio</h1><p id="count">Live radio from around the world</p></hgroup></div>
   <div class="top">
-    <div class="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <div class="find"><div class="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
       <input id="q" type="search" placeholder="Search every station" aria-label="Search stations by name" autocomplete="off"></div>
+      <button id="filt" aria-label="Filters" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></div>
     <div class="two">
       <select id="country" aria-label="Country"><option value="">All countries</option></select>
       <select id="sort" aria-label="Sort by"><option value="clickcount">Most played</option><option value="votes">Most voted</option><option value="clicktrend">Rising</option><option value="random">Shuffled</option></select>
@@ -225,7 +237,8 @@ async function api(path,params={}){
 // An https page can't play http audio, so the hosted site leaves those stations out. Opened from disk, they stay.
 const SECURE=location.protocol==='https:', only=SECURE?{is_https:true}:{}, playable=s=>!SECURE||/^https:/i.test(s.u);
 let region; try{region=new Intl.DisplayNames(['en'],{type:'region'})}catch{}
-const land=(cc,f)=>{try{return region.of(cc)||f}catch{return f||''}};
+// Apple's own wording for this one is "China mainland".
+const land=(cc,f)=>{if(cc==='CN')return'China';try{return region.of(cc)||f}catch{return f||''}};
 const slim=s=>({id:s.stationuuid,n:(s.name||'').trim()||'Unnamed station',u:s.url_resolved||s.url,h:s.hls,w:s.homepage,i:s.favicon,
   t:(s.tags||'').toLowerCase(),c:s.countrycode,p:[s.state,land(s.countrycode,s.country)].filter(Boolean).join(', '),
   l:s.language,b:s.bitrate,k:s.clickcount,la:s.geo_lat,lo:s.geo_long});
@@ -244,12 +257,15 @@ const isFav=s=>s&&fav.some(f=>f.id===s.id);
 const cv=$('globe'), cx=cv.getContext('2d'), stage=$('stage');
 const loLand=topojson.feature(LAND.lo,LAND.lo.objects.land), hiLand=topojson.feature(LAND.hi,LAND.hi.objects.land);
 const proj=d3.geoOrthographic().clipAngle(90).precision(.4), path=d3.geoPath(proj,cx), grid=d3.geoGraticule10();
-let W=0,H=0,D=1,CX=0,CY=0,room=0,lon=store.get('lon',5),lat=20,zoom=1,dirty=true,moving=0,vx=0,vy=0,fly=null,touched=false,hover=null;
-const base=()=>room*.43, R=()=>base()*zoom;
+let W=0,H=0,D=1,CX=0,CY=0,room=0,fit=.43,lon=store.get('lon',5),lat=20,zoom=1,dirty=true,moving=0,vx=0,vy=0,fly=null,touched=false,hover=null;
+const base=()=>room*fit, R=()=>base()*zoom;
 new ResizeObserver(()=>{W=stage.clientWidth;H=stage.clientHeight;
   // The globe is centred in whatever the floating panels leave free.
   const s=stage.getBoundingClientRect(),a=document.querySelector('aside').getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect(),float=getComputedStyle(stage).position==='absolute';
-  const x0=float?a.right-s.left:0,y1=float?f.top-s.top:H;CX=(x0+W)/2;CY=y1/2+(float?6:0);room=Math.min(W-x0,y1);D=Math.min(devicePixelRatio||1,2);cv.width=W*D;cv.height=H*D;dirty=true}).observe(stage);
+  const x0=float?a.right-s.left:0,y1=float?f.top-s.top:H;CX=(x0+W)/2;
+  // On phones the globe fills its area, tucked slightly under the status bar.
+  const y0=float?12:parseFloat(getComputedStyle(stage).paddingTop)*.8;CY=(y0+y1)/2;room=Math.min(W-x0,y1-y0);fit=float?.43:.48;cv.dataset.size=Math.round(2*base());
+  document.body.style.setProperty('--mh',H+'px');D=Math.min(devicePixelRatio||1,2);cv.width=W*D;cv.height=H*D;dirty=true}).observe(stage);
 
 function setPoints(a){for(const s of a){const c=Math.cos(s.la*rad);s.x=c*Math.cos(s.lo*rad);s.y=c*Math.sin(s.lo*rad);s.z=Math.sin(s.la*rad)}}
 function frameMath(){const a=lon*rad,b=lat*rad;return{ca:Math.cos(a),sa:Math.sin(a),cb:Math.cos(b),sb:Math.sin(b),r:R()}}
@@ -384,7 +400,7 @@ function openNear(s){near=around(s);nearName=s.p;setTab('near');play(near[0]?.la
 // On small screens the whole panel scrolls, not just the list.
 const panel=document.querySelector('aside'),scroller=()=>getComputedStyle(panel).overflowY==='auto'?panel:$('list');
 function toTop(){const b=scroller();b.scrollTop=b===panel?Math.min(b.scrollTop,$('list').offsetTop-$('tabs').offsetHeight):0}
-function setTab(t){tab=t;for(const b of $('tabs').firstChild.children)b.setAttribute('aria-pressed',b.dataset.t===t);
+function setTab(t){tab=t;markFilters();for(const b of $('tabs').firstChild.children)b.setAttribute('aria-pressed',b.dataset.t===t);
   if(t==='all')return search();req++;more=false;list=t==='near'?near:t==='fav'?fav:rec;render();toTop()}
 async function search(next){
   const id=++req;listErr=false;page=next?page+1:0;
@@ -504,6 +520,22 @@ let qT;$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>setTab('all'),350)
 $('sort').onchange=()=>setTab('all');
 $('country').onchange=()=>{dirty=true;setTab('all');const a=geo.filter(shown);if($('country').value&&a.length){const v=a.reduce((t,s)=>[t[0]+s.x,t[1]+s.y,t[2]+s.z],[0,0,0]);flyTo(Math.atan2(v[1],v[0])/rad,Math.atan2(v[2],Math.hypot(v[0],v[1]))/rad,2.6)}};
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)};
+
+/* ---------- Phone sheet ---------- */
+const sheet=(cls,btn,on)=>{document.body.classList.toggle(cls,on);$(btn).setAttribute('aria-expanded',on)};
+const isOn=c=>document.body.classList.contains(c);
+function setTall(on){sheet('tall','grab',on);$('grab').setAttribute('aria-label',on?'Show the globe':'Show more stations')}
+let swiped=0,from=null;
+$('grab').onclick=()=>{if(performance.now()-swiped>400)setTall(!isOn('tall'))};
+$('filt').onclick=()=>sheet('filters','filt',!isOn('filters'));
+$('q').addEventListener('focus',()=>{if(matchMedia('(max-width:760px)').matches)setTall(true)});
+// Swipe the top of the sheet up or down. The list and the genre row keep their own scrolling.
+panel.addEventListener('touchstart',e=>{from=e.target.closest('#list,.chips')?null:e.touches[0].clientY},{passive:true});
+panel.addEventListener('touchmove',e=>{if(from===null)return;const d=e.touches[0].clientY-from;if(Math.abs(d)>28){from=null;swiped=performance.now();setTall(d<0)}},{passive:true});
+const markFilters=()=>$('filt').classList.toggle('set',!!(genre||$('country').value||$('sort').selectedIndex));
+// Installed on iOS, the page is reported shorter than the screen by the height of the status bar.
+if(navigator.standalone){const full=()=>{const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),tall=innerHeight>innerWidth;
+  document.body.style.height=innerWidth===(tall?a:b)?(tall?b:a)+'px':''};full();addEventListener('resize',full)}
 
 /* ---------- Automatic updates ---------- */
 // A new version installs in the background. The page then reloads itself, but never while a station is on.

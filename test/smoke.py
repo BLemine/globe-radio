@@ -58,9 +58,14 @@ with sync_playwright() as p:
   # Phone: enough list rows, tabs stay put while scrolling, one launch screen matches
   mc=br.new_context(viewport=dict(width=393,height=852),device_scale_factor=3,is_mobile=True,has_touch=True);k=mc.new_page();k.on('pageerror',lambda e:errs.append(str(e)));k.route('**/*',h);k.goto(PAGE);k.wait_for_timeout(3500)
   assert k.inner_text('#name').startswith('Tap')
-  k.evaluate("document.querySelector('aside').scrollTop=400");k.wait_for_timeout(200)
-  q=k.evaluate("(()=>{const a=document.querySelector('aside').getBoundingClientRect(),n=document.getElementById('tabs').getBoundingClientRect();return[Math.round(n.top-a.top),[...document.querySelectorAll('#list li')].filter(l=>{const r=l.getBoundingClientRect();return r.top>=n.bottom-1&&r.bottom<=a.bottom+1}).length,[...document.querySelectorAll('[rel=apple-touch-startup-image]')].filter(l=>matchMedia(l.media).matches).map(l=>l.getAttribute('href'))]})()");print('phone: tabs at',q[0],'rows',q[1],q[2])
-  assert q[0]<=1 and q[1]>=4 and q[2]==['splash-393-852-3.png']
+  shown="(()=>{const l=document.getElementById('list').getBoundingClientRect();return[...document.querySelectorAll('#list li')].filter(e=>{const r=e.getBoundingClientRect();return r.top>=l.top-1&&r.bottom<=l.bottom+1}).length})()"
+  size=int(k.get_attribute('#globe','data-size'))/852;few=k.evaluate(shown);k.tap('#grab');k.wait_for_timeout(500);many=k.evaluate(shown);k.tap('#grab');k.wait_for_timeout(500)
+  assert not k.is_visible('#country');k.tap('#filt');k.wait_for_timeout(400);assert k.is_visible('#country');k.tap('#chips button:nth-child(3)');k.wait_for_timeout(700);assert 'set' in k.get_attribute('#filt','class')
+  one=k.evaluate("[...document.querySelectorAll('[rel=apple-touch-startup-image]')].filter(l=>matchMedia(l.media).matches).map(l=>l.getAttribute('href'))")
+  print(f'phone: globe {size:.0%} of screen, rows {few}, pulled up {many}',one);assert size>=.38 and few>=2 and many>=7 and one==['splash-393-852-3.png']
+  # Installed on iOS: the page fills the whole screen even though the viewport is reported short
+  ic=br.new_context(viewport=dict(width=393,height=793),screen=dict(width=393,height=852),is_mobile=True,has_touch=True);ic.add_init_script("Object.defineProperty(navigator,'standalone',{value:true})");v=ic.new_page();v.route('**/*',h);v.goto(PAGE);v.wait_for_timeout(800)
+  assert v.evaluate("Math.round(document.querySelector('footer').getBoundingClientRect().bottom)")==844
   # Hosted over https: http-only stations are hidden. From disk they are listed.
   names="[...document.querySelectorAll('#list .row b')].map(b=>b.textContent)"
   pg.wait_for_timeout(500);assert any(n.endswith(' 4') for n in pg.evaluate(names)),'http station missing from disk version'

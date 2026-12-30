@@ -15,7 +15,7 @@ Globe Radio is a world radio explorer in one HTML page. It has no backend, accou
 - Search across the whole directory by name, country and genre
 - Tuning dial for moving through nearby stations
 - Random station button that skips dead streams
-- Saved and recent stations, sleep timer, media keys and a phone layout
+- Saved and recent stations, sleep timer, media keys, and a phone layout with a pull-up station list
 - Reconnects by itself when the signal drops
 - Installs as an app from the hosted site, and opens offline (live radio still needs a connection)
 
